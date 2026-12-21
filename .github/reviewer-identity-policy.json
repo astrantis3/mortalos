@@ -6,7 +6,7 @@
     "login": "ant713900-web",
     "principal_type": "machine_user",
     "required_repository_role": "write",
-    "repository_scope": ["YongHwan2161/mortalos"],
+    "repository_scope": ["astrantis3/mortalos"],
     "ruleset_bypass": false,
     "separate_credential": true,
     "separate_human_or_administrator": false
@@ -21,9 +21,9 @@
     "context": "MortalOS Reviewer Attestation",
     "github_app": {
       "app_id": 4456370,
-      "installation_id": 150549191,
+      "installation_id": 195635254,
       "slug": "mortalos-review-gate",
-      "repository_scope": ["YongHwan2161/mortalos"],
+      "repository_scope": ["astrantis3/mortalos"],
       "permissions": {
         "checks": "write",
         "contents": "read",

@@ -8,7 +8,7 @@ export async function resolveWindowsWorkerdBinary(root) {
       root,
       "node_modules",
       "@cloudflare",
-      "vitest-pool-workers",
+      "vitest-plugin",
       "node_modules",
       ...workerdRelativePath
     ),

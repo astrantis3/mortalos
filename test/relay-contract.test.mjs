@@ -69,13 +69,13 @@ test("relay Worker is room-sharded, SQLite-backed, bounded, hibernatable, and au
   assert.notEqual(config.env.preview.vars.ALLOWED_ORIGIN, config.vars.ALLOWED_ORIGIN);
 });
 
-test("Windows workerd resolution prefers the pool-local compatible binary when both layouts exist", async () => {
+test("Windows workerd resolution prefers the plugin-local compatible binary when both layouts exist", async () => {
   const root = await mkdtemp(join(tmpdir(), "mortalos-workerd-layout-"));
   const nested = join(
     root,
     "node_modules",
     "@cloudflare",
-    "vitest-pool-workers",
+    "vitest-plugin",
     "node_modules",
     "@cloudflare",
     "workerd-windows-64",
@@ -93,7 +93,7 @@ test("Windows workerd resolution prefers the pool-local compatible binary when b
   try {
     await mkdir(join(nested, ".."), { recursive: true });
     await mkdir(join(hoisted, ".."), { recursive: true });
-    await writeFile(nested, "pool-local");
+    await writeFile(nested, "plugin-local");
     await writeFile(hoisted, "hoisted");
     assert.equal(await resolveWindowsWorkerdBinary(root), nested);
   } finally {

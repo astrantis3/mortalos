@@ -105,15 +105,15 @@
     "verify:s4": "node scripts/verify-s4-receipt.mjs"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "^0.18.8",
+    "@cloudflare/vitest-plugin": "1.11.0",
     "acorn": "8.18.0",
     "acorn-walk": "8.3.5",
     "ajv": "8.20.0",
     "axe-core": "4.12.1",
     "esbuild": "0.28.1",
     "playwright": "1.61.1",
-    "vitest": "^4.1.10",
-    "wrangler": "4.114.0"
+    "vitest": "^4.1.12",
+    "wrangler": "4.172.0"
   },
   "dependencies": {
     "@noble/curves": "2.2.0",
@@ -121,8 +121,10 @@
     "qrcode-generator": "1.4.4"
   },
   "overrides": {
-    "fast-uri": "3.1.5",
+    "fast-uri": "3.1.9",
     "postcss": "8.5.23",
-    "undici": "7.29.0"
+    "undici": "7.30.5",
+    "sharp": "0.35.6",
+    "vite": "8.1.7"
   }
 }
