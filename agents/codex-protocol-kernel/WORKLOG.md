@@ -4240,3 +4240,7 @@ result, and reproducible verification.
 - Checked 80 relative links and anchors, six external destinations and eight
   localized control labels. The public asset manifest matched all nine local
   assets. The SDK example printed `verified 1 5`. Full CI and review are separate.
+- Independent Chromium review reproduced a second valid path. After receiving
+  A’s signed proposal, B accepted custody even after A closed, recovered the
+  131,072-byte file and reached sequence 3. Both guides and the reference now
+  distinguish proposal delivery from acceptance.

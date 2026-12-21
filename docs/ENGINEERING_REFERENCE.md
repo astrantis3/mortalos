@@ -125,7 +125,7 @@ Internet reachability, Sybil resistance, or physical independence. See
 | S7/S8 merged implementation — replicated custody | Three process-isolated HTTP CAS replicas tolerate one loss and repair after disk restart; 2-of-3 signed Capsule-copy custody tolerates one corrupt/lost copy and rejects duplicate copy identity and a valid fork. This is not evidence of independent providers or administrators. |
 | Resource execution — bounded contribution and verified work | Canonical offers, mutual single-use leases, threshold gossip, chained usage, and revocation are merged with lease-bound storage, bandwidth, and deterministic-compute challenge receipts. Actual child-process loss and new-lease reassignment pass, but this is not proof of honest meters or independent hardware, accounts, witnesses, or administrators. |
 | Confidential P2P placement | [Placement and repair](#placement-and-repair) covers shard transfer, policy checks, failure recovery and test limits. |
-| Honest failure | Closing A before the handoff leaves B read-only and stalled. A single remaining `2-of-3` endpoint is insufficient, not “dead.” |
+| Handoff and quorum limits | B needs A’s signed proposal to accept custody. Once B has received it, A can close before B accepts. Separately, one remaining endpoint cannot meet a `2-of-3` quorum. |
 
 ### Placement and repair
 

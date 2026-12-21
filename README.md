@@ -27,13 +27,16 @@ Use non-sensitive data and keep the join link private.
 1. **A** · Open the [Lab](https://mortal-os.com/), select the file and click **Create in Browser A**.
 2. **B** · Open A’s copied join link or scan its QR code in the second profile. Click **Join in Browser B**.
 3. **A → B** · In A, click **Approve A → B handoff**. Switch to B, click **Accept custody in B** and wait for sequence **2**.
-4. **A** · Click **Remove Browser A authority**, then close A. Closing it before acceptance leaves B unable to sign.
+4. **A** · Once A shows the handoff is complete, click **Remove Browser A authority**, then close A.
 5. **B** · Click **Continue in Browser B**, then **Download recovered bytes**. Compare the download with the original.
 
 **Expected result** — B keeps the same `organism_id` and advances to sequence **3**.
 The Lab deliberately damages one of three local recovery copies. B rejects that
 copy and reconstructs the exact file from the other two.
 Open **Inspect canonical evidence** to examine the signed history.
+
+**If A closes early** — B can still accept custody if it already received A’s
+signed proposal. Without that proposal, B cannot complete the handoff.
 
 ## What the experiment shows
 
