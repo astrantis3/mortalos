@@ -5,6 +5,19 @@ not active locks.
 
 ## Active intent
 
+### Project overview and bilingual Lab walkthrough
+
+- Branch: `agent/codex-protocol-kernel--project-overview`
+- Base: `9ede05cb8f7c120a24ac3ce645fe85caa61bb6e9` (`origin/main`)
+- Shared paths: `README.md`, `README.ko.md`, `docs/ENGINEERING_REFERENCE.md`
+- Agent records: `agents/codex-protocol-kernel/HANDOFF.md` and
+  `agents/codex-protocol-kernel/WORKLOG.md`
+- Scope: Introduce the current public Lab in English and Korean, update the
+  organization link, and retain the technical evidence in a separate reference.
+  No runtime, protocol, deployment, or release status changes.
+
+## Previous intent
+
 Status: **R1 BOUNDED ICE CONFIGURATION LOCAL PASS; EXACT-HEAD REMOTE CI HOLD**
 
 ### ACTIVE INTENT — bounded ICE configuration

@@ -4226,3 +4226,17 @@ result, and reproducible verification.
   arbitrary-NAT evidence. Exact-head policy/full Verify and immutable review remain
   pending; R2 measured reachability and R3 separate administration remain HOLD. No
   service, credential, issue, receipt, merge, deployment, or public claim changed.
+
+## 2026-12-21 — Project overview and bilingual Lab walkthrough
+
+- Base: `9ede05cb8f7c120a24ac3ce645fe85caa61bb6e9`.
+- Reworked the English README, added Korean instructions and moved the detailed
+  implementation notes, API examples and historical runs to the engineering
+  reference. Runtime and deployment files are unchanged.
+- Passed `verify:spec`, `verify:links`, `verify:license`, `test:i18n` (2),
+  `test:lab` (23), `test:continuity` (10) and `test:governance` (30).
+  With `MORTALOS_VISIBLE_FILE_BYTES=131072`, `verify:visible-file-continuity`
+  recovered the exact file in local Chromium and reached sequence 3.
+- Checked 80 relative links and anchors, six external destinations and eight
+  localized control labels. The public asset manifest matched all nine local
+  assets. The SDK example printed `verified 1 5`. Full CI and review are separate.
