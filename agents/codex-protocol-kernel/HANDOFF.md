@@ -10,11 +10,16 @@ not active locks.
 - Branch: `agent/codex-protocol-kernel--project-overview`
 - Base: `9ede05cb8f7c120a24ac3ce645fe85caa61bb6e9` (`origin/main`)
 - Shared paths: `README.md`, `README.ko.md`, `docs/ENGINEERING_REFERENCE.md`
+- Organization migration paths: `.github/reviewer-identity-policy.json`,
+  `security/reviewer-attestation.mjs`, `scripts/verify-ruleset-policy.mjs`,
+  `test/reviewer-attestation.test.mjs`
 - Agent records: `agents/codex-protocol-kernel/HANDOFF.md` and
   `agents/codex-protocol-kernel/WORKLOG.md`
 - Scope: Introduce the current public Lab in English and Korean, update the
   organization link, and retain the technical evidence in a separate reference.
-  No runtime, protocol, deployment, or release status changes.
+  Bind reviewer evidence to the transferred repository and the new installation
+  of the same private GitHub App. No changes to required checks, permissions,
+  approval counts, product runtime, protocol, deployment, or release status.
 
 ## Previous intent
 

@@ -20,7 +20,7 @@ const DIGEST = "2".repeat(64);
 function validSnapshot() {
   return {
     format: REVIEW_ATTESTATION_FORMAT,
-    repository: "YongHwan2161/mortalos",
+    repository: "astrantis3/mortalos",
     pull_request: 51,
     base_sha: BASE,
     head_sha: HEAD,
@@ -36,7 +36,7 @@ function validSnapshot() {
       event: "pull_request_target",
       status: "completed",
       conclusion: "success",
-      run_url: "https://github.com/YongHwan2161/mortalos/actions/runs/30693774098"
+      run_url: "https://github.com/astrantis3/mortalos/actions/runs/30693774098"
     },
     required_checks: [
       {
@@ -44,21 +44,21 @@ function validSnapshot() {
         head_sha: HEAD,
         status: "completed",
         conclusion: "success",
-        run_url: "https://github.com/YongHwan2161/mortalos/actions/runs/1"
+        run_url: "https://github.com/astrantis3/mortalos/actions/runs/1"
       },
       {
         context: "Trusted main-base policy",
         head_sha: HEAD,
         status: "completed",
         conclusion: "success",
-        run_url: "https://github.com/YongHwan2161/mortalos/actions/runs/2"
+        run_url: "https://github.com/astrantis3/mortalos/actions/runs/2"
       },
       {
         context: "browser-parity",
         head_sha: HEAD,
         status: "completed",
         conclusion: "success",
-        run_url: "https://github.com/YongHwan2161/mortalos/actions/runs/3"
+        run_url: "https://github.com/astrantis3/mortalos/actions/runs/3"
       }
     ],
     reviewer: {
@@ -101,7 +101,7 @@ test("every mutable review boundary changes the attestation digest", () => {
     (value) => { value.changed_files_sha256 = "9".repeat(64); },
     (value) => { value.diff_sha256 = "a".repeat(64); },
     (value) => { value.policy.run_id = "30693774099"; },
-    (value) => { value.required_checks[0].run_url = "https://github.com/YongHwan2161/mortalos/actions/runs/9"; },
+    (value) => { value.required_checks[0].run_url = "https://github.com/astrantis3/mortalos/actions/runs/9"; },
     (value) => { value.reviewer.receipt_sha256 = "b".repeat(64); },
     (value) => { value.reviewed_at = "2026-08-02T00:00:01.000Z"; }
   ];
@@ -116,6 +116,7 @@ test("review snapshot rejects stale, incomplete, duplicated, or foreign evidence
   const invalid = [
     (value) => { value.extra = true; },
     (value) => { value.repository = "attacker/repository"; },
+    (value) => { value.repository = "YongHwan2161/mortalos"; },
     (value) => { value.head_sha = value.base_sha; },
     (value) => { value.policy.event = "pull_request"; },
     (value) => { value.policy.conclusion = "failure"; },

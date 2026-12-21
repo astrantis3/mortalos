@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 export const REVIEW_ATTESTATION_FORMAT = "mortalos-review-attestation/1";
 export const REVIEWER_VERSION = "reviewer-merge-gate/1";
-export const REVIEW_REPOSITORY = "YongHwan2161/mortalos";
+export const REVIEW_REPOSITORY = "astrantis3/mortalos";
 export const REVIEWER_PRINCIPAL = "ant713900-web";
 export const REVIEW_ATTESTATION_CHECK = "MortalOS Reviewer Attestation";
 export const REVIEW_ATTESTATION_APP = Object.freeze({

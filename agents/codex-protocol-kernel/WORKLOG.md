@@ -4244,3 +4244,8 @@ result, and reproducible verification.
   A’s signed proposal, B accepted custody even after A closed, recovered the
   131,072-byte file and reached sequence 3. Both guides and the reference now
   distinguish proposal delivery from acceptance.
+- Updated the repository and installation identifiers after the organization
+  transfer. App 4456370 is installed on the selected repository under installation
+  195635254. The reviewer test now explicitly rejects the old personal namespace.
+  `verify:ruleset-policy`, `test:reviewer-attestation` (5), `verify:spec`,
+  `verify:links` and the diff whitespace check passed locally.

@@ -43,17 +43,17 @@ assert.notEqual(identity.logical_reviewer, identity.implementation_principal);
 assert.equal(identity.provisioned_reviewer_principal.login, "ant713900-web");
 assert.equal(identity.provisioned_reviewer_principal.principal_type, "machine_user");
 assert.equal(identity.provisioned_reviewer_principal.required_repository_role, "write");
-assert.deepEqual(identity.provisioned_reviewer_principal.repository_scope, ["YongHwan2161/mortalos"]);
+assert.deepEqual(identity.provisioned_reviewer_principal.repository_scope, ["astrantis3/mortalos"]);
 assert.equal(identity.provisioned_reviewer_principal.ruleset_bypass, false);
 assert.equal(identity.provisioned_reviewer_principal.separate_credential, true);
 assert.equal(identity.provisioned_reviewer_principal.separate_human_or_administrator, false);
 assert.equal(identity.attestation_check.context, "MortalOS Reviewer Attestation");
 assert.equal(identity.attestation_check.github_app.app_id, 4456370);
-assert.equal(identity.attestation_check.github_app.installation_id, 150549191);
+assert.equal(identity.attestation_check.github_app.installation_id, 195635254);
 assert.equal(identity.attestation_check.github_app.slug, "mortalos-review-gate");
 assert.deepEqual(
   identity.attestation_check.github_app.repository_scope,
-  ["YongHwan2161/mortalos"]
+  ["astrantis3/mortalos"]
 );
 assert.deepEqual(identity.attestation_check.github_app.permissions, {
   checks: "write",
