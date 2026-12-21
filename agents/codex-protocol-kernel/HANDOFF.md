@@ -13,6 +13,11 @@ not active locks.
 - Organization migration paths: `.github/reviewer-identity-policy.json`,
   `security/reviewer-attestation.mjs`, `scripts/verify-ruleset-policy.mjs`,
   `test/reviewer-attestation.test.mjs`
+- Required dependency audit remediation: `package.json`, `package-lock.json`,
+  `scripts/verify-license.mjs`, `THIRD_PARTY_NOTICES.md`, `relay/vitest.config.mjs`,
+  `scripts/resolve-workerd-binary.mjs`, `test/relay-contract.test.mjs`.
+  Update the development tooling and Windows binary lookup to pass the existing
+  moderate-level npm audit and run the same relay tests with the maintained plugin.
 - Agent records: `agents/codex-protocol-kernel/HANDOFF.md` and
   `agents/codex-protocol-kernel/WORKLOG.md`
 - Scope: Introduce the current public Lab in English and Korean, update the

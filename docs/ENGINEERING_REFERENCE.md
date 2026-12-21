@@ -426,8 +426,9 @@ non-extractable `CryptoKey` can still sign without being exported.
 
 ## Run locally
 
-Requirements: Node.js 22.5 or later. Windows and Ubuntu are release-gated; current
-Chromium is required for browser acceptance.
+Use Node.js 22.12 or later for the development tools. The SDK’s declared minimum
+remains Node.js 22.5. Release checks run on Windows and Ubuntu and require
+current Chromium for browser acceptance.
 
 ```bash
 npm ci

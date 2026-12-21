@@ -49,7 +49,7 @@ B는 손상된 사본을 걸러 내고 나머지 두 개로 파일을 바이트 
 
 ## 로컬에서 실행하기
 
-Node.js **22.5 이상**과 npm이 필요합니다.
+개발 도구를 실행하려면 Node.js **22.12 이상**과 npm이 필요합니다.
 
 ```sh
 git clone https://github.com/astrantis3/mortalos.git

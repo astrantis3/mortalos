@@ -49,7 +49,7 @@ records which behaviors have been demonstrated and under what conditions.
 
 ## Run the Lab locally
 
-Use Node.js **22.5 or later** and npm.
+Use Node.js **22.12 or later** and npm for the development tools.
 
 ```sh
 git clone https://github.com/astrantis3/mortalos.git

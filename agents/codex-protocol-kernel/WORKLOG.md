@@ -4249,3 +4249,11 @@ result, and reproducible verification.
   195635254. The reviewer test now explicitly rejects the old personal namespace.
   `verify:ruleset-policy`, `test:reviewer-attestation` (5), `verify:spec`,
   `verify:links` and the diff whitespace check passed locally.
+- The required moderate-level audit found 13 issues on the previous lock.
+  Switched to the maintained Workers Vitest plugin, aligned Wrangler and its
+  test dependencies, and refreshed the lock. Direct production versions and
+  integrity values are unchanged. Node 22.12 development checks passed:
+  `npm ci`, `npm audit --audit-level=moderate` (zero findings), license, spec,
+  links, ruleset, reviewer attestation, relay (including the Worker dry run),
+  Lab, visible Chromium file continuity and release-candidate tests. All nine
+  public Lab assets still matched the local manifest. CI must verify the new head.
