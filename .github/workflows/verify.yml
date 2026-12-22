@@ -8,11 +8,65 @@ on:
 permissions:
   contents: read
 
+# A new PR revision supersedes only this PR's Verify. Main and reruns have unique groups.
+concurrency:
+  group: verify-${{ github.event_name }}-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
+
 jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Classify using only the trusted main snapshot
+        id: scope
+        env:
+          CI_BASE: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITHUB_BASE_REF" == main &&
+                "$CI_BASE" =~ ^[0-9a-f]{40}$ ]] && git cat-file -e "$CI_BASE:scripts/ci-scope.mjs"; then
+            git show "$CI_BASE:scripts/ci-scope.mjs" > "$RUNNER_TEMP/ci-scope.mjs"
+            node "$RUNNER_TEMP/ci-scope.mjs"
+          else
+            echo "scope=full" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Validate the lock and audit production and development dependencies
+        env:
+          npm_config_fetch_retries: 2
+          npm_config_fetch_retry_mintimeout: 1000
+          npm_config_fetch_retry_maxtimeout: 5000
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm audit --audit-level=moderate
+
+      - name: Check the verification plan
+        run: node --test test/ci-verification.test.mjs
+
   browser-parity:
+    needs: preflight
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - name: Require a successful preflight
+        run: test "${{ needs.preflight.result }}" = success
+
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -25,7 +79,7 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --no-audit
 
       - name: Install Chromium, Firefox, and WebKit
         run: npx playwright install --with-deps chromium firefox webkit
@@ -36,9 +90,14 @@ jobs:
       - name: Run capability-profiled browser parity
         run: npm run test:browser-parity
 
-  protocol:
+  checks:
+    needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    strategy:
+      fail-fast: true
+      matrix:
+        suite: ${{ fromJSON(needs.preflight.outputs.scope == 'docs' && '["docs"]' || '["core","quorum","placement","journal","lineage","executor","batch","schedule","differential","confidential","coverage"]') }}
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,46 +112,68 @@ jobs:
           cache: npm
 
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --no-audit
 
       - name: Install Chromium for browser verification
+        if: contains(fromJSON('["core","quorum","differential","confidential"]'), matrix.suite)
         run: npx playwright install --with-deps chromium
 
       - name: Run repository verification
-        run: npm test
-
-      - name: Compare 10,000 Participant Core schedules in Node and Chromium
-        run: npm run verify:participant-core
+        if: matrix.suite != 'coverage'
+        run: node scripts/ci-suite.mjs "${{ matrix.suite }}"
 
       - name: Compare Chromium with the committed portable corpus
+        if: matrix.suite == 'core'
         run: npm run test:chromium
 
       - name: Run MortalOS Lab browser acceptance gate
+        if: matrix.suite == 'core'
         run: npm run verify:lab
 
       - name: Compare virtual transport schedules in Node and Chromium
+        if: matrix.suite == 'core'
         run: npm run verify:transport
 
       - name: Enforce validator branch coverage
+        if: matrix.suite == 'coverage'
         run: npm run test:coverage
 
       - name: Verify the S0 baseline receipt
+        if: matrix.suite == 'core' || matrix.suite == 'docs'
         run: npm run verify:baseline
 
       - name: Verify the S1 Participant Core receipt
+        if: matrix.suite == 'core' || matrix.suite == 'docs'
         run: npm run verify:s1
 
       - name: Verify the S2 durable quorum receipt
+        if: matrix.suite == 'core' || matrix.suite == 'docs'
         run: npm run verify:s2
 
       - name: Verify the S3 state recovery receipt
+        if: matrix.suite == 'core' || matrix.suite == 'docs'
         run: npm run verify:s3
 
       - name: Verify the S4 confidentiality receipt
+        if: matrix.suite == 'core' || matrix.suite == 'docs'
         run: npm run verify:s4
 
-      - name: Audit production and development dependencies
-        run: npm audit --audit-level=moderate
+  # A skipped required job can otherwise look green. Require explicit positive results.
+  protocol:
+    needs: [preflight, checks]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require the complete verification matrix
+        env:
+          SCOPE: ${{ needs.preflight.outputs.scope }}
+          PREFLIGHT: ${{ needs.preflight.result }}
+          CHECKS: ${{ needs.checks.result }}
+        run: |
+          [[ "$PREFLIGHT" == success && "$CHECKS" == success ]]
+          [[ "$SCOPE" == full || ( "$GITHUB_EVENT_NAME" == pull_request && "$SCOPE" == docs ) ]]
+          echo "Verified scope: $SCOPE" >> "$GITHUB_STEP_SUMMARY"
 
   release-candidate:
     name: Promote exact release candidate

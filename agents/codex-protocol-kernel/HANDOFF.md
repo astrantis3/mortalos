@@ -5,6 +5,19 @@ not active locks.
 
 ## Active intent
 
+### Verify latency without reducing coverage
+
+- Branch: `agent/codex-protocol-kernel--verify-latency`
+- Base: `cb7cf085378a07a863bb043963969ea96ef789cb` (fetched origin/main)
+- Shared paths: `.github/workflows/verify.yml`, `scripts/ci-scope.mjs`, `scripts/ci-suite.mjs`, `scripts/verify-links.mjs`, `test/ci-verification.test.mjs`, `agents/codex-protocol-kernel/HANDOFF.md`, `agents/codex-protocol-kernel/WORKLOG.md`.
+- Front-load the locked audit, cancel superseded PR checks, partition the
+  existing test commands across isolated runners and retain the required
+  status names, exact main receipts, browser checks and release gates.
+- Only narrow documentation changes on a verified base may reuse unchanged
+  runtime results. No trusted policy, permission or deployment changes.
+
+## Previous intents
+
 ### Project overview and bilingual Lab walkthrough
 
 - Branch: `agent/codex-protocol-kernel--project-overview`
