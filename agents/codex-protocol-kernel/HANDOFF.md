@@ -5,6 +5,18 @@ not active locks.
 
 ## Active intent
 
+### Verify workflow guide
+
+- Branch: `agent/codex-protocol-kernel--verify-guide`
+- Base: `777be8d73528c2b86a3996f1126bb07434707d32` (fetched origin/main)
+- Shared paths: `docs/ENGINEERING_REFERENCE.md`,
+  `agents/codex-protocol-kernel/HANDOFF.md` and
+  `agents/codex-protocol-kernel/WORKLOG.md`.
+- Explain the updated checks and local reproduction. Observe the documentation
+  path and supersession behavior without changing executable inputs.
+
+## Previous workflow changes
+
 ### Verify latency without reducing coverage
 
 - Branch: `agent/codex-protocol-kernel--verify-latency`
