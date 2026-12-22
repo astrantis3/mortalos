@@ -4275,3 +4275,18 @@ result, and reproducible verification.
   for the frozen receipts. The original main-only fetch lacked historical
   source commits. License, spec, 101 local link targets, ruleset, S0–S4 and
   the moderate audit passed. Exact GitHub timing requires remote runs.
+
+## 2026-12-22 KST — Verify documentation and measured results
+
+- Verify 50993978893 on PR #68 finished in 21m 31s. Its preceding PR baseline
+  50815664332 took 113m 33s. Both logs contained the same 578 successful TAP
+  entries, including 74 placement cases. Summed job time rose from 7,077s to
+  8,621s for that pair. These are elapsed and job times, not billing figures.
+- Main Verify 50998597769 completed the full matrix and release candidate in
+  22m 07s versus 162m 55s for 50838940479. Summed job time fell from 10,009s
+  to 8,439s. Runner performance varies across these individual observations.
+- Documented reproduction and fallback conditions. Local classification of
+  the same guide tree returned full while the base result was pending and
+  docs after it succeeded. The first documentation PR run 51002490619
+  selected checks (docs) and browser-parity after preflight. This follow-up
+  records that selection and exercises supersession on the same PR.
