@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const documents = [
   "README.md",
+  "README.ko.md",
+  "docs/ENGINEERING_REFERENCE.md",
   "docs/README.md",
   "docs/CLAIM_MATRIX.md",
   "docs/IMPLEMENTATION_PLAN.md",

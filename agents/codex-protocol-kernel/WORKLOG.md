@@ -4257,3 +4257,21 @@ result, and reproducible verification.
   links, ruleset, reviewer attestation, relay (including the Worker dry run),
   Lab, visible Chromium file continuity and release-candidate tests. All nine
   public Lab assets still matched the local manifest. CI must verify the new head.
+
+## 2026-12-22 KST — Verify latency
+
+- On base `cb7cf085378a07a863bb043963969ea96ef789cb`, placement took
+  about 119 of 162 protocol minutes in main Verify 50838940479. Three prior
+  PR revisions failed only at the final audit. Run that audit first and cancel
+  superseded PR verification without cancelling main or the trusted PR policy.
+- Partition all 49 npm test entries across fresh runners, preserving the 20
+  serial placement files, three browser scripts and validator coverage. The
+  Participant Core differential already in npm test is no longer repeated.
+- A documentation PR can reuse unchanged runtime results only with a strict
+  tree comparison and success evidence from that exact main push. Browsers,
+  audit, governance, packaging, spec, links and S0–S4 receipts still run.
+  All main pushes retain the complete suite before release.
+- Local Node 22.12: 135 focused tests passed after fetching full branch history
+  for the frozen receipts. The original main-only fetch lacked historical
+  source commits. License, spec, 101 local link targets, ruleset, S0–S4 and
+  the moderate audit passed. Exact GitHub timing requires remote runs.
