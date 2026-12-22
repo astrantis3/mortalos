@@ -472,6 +472,43 @@ npm run test:chromium
 npm run test:coverage
 ```
 
+### Reproducing a CI failure
+
+Start with the failed job in [Verify](../.github/workflows/verify.yml).
+Use a full clone with all branch histories for the S0–S4 checks. Some frozen
+receipts reference commits outside the current main branch.
+
+| Failed job | First step |
+| --- | --- |
+| `preflight` | Run `npm ci --ignore-scripts --no-audit`, then `npm audit --audit-level=moderate` and `node --test test/ci-verification.test.mjs`. |
+| `checks (journal)` | After a normal `npm ci`, run `node --test --test-concurrency=1 test/confidential-journal-v2.test.mjs`. |
+| `checks (coverage)` | Run `npm run test:coverage`. |
+| `browser-parity` | Install the three browsers above and run both browser commands in the focused list. |
+| `protocol` | Inspect the earlier jobs. The final status requires both preflight and the entire selected matrix to succeed. |
+
+The [suite planner](../scripts/ci-suite.mjs) reads the same commands as
+`npm test`. The full workflow spreads independent processes across runners.
+Each placement runner keeps test-file concurrency at one. On Linux, use
+`node scripts/ci-suite.mjs journal` to run the journal group, or substitute
+another group from the planner. Additional browser, coverage and receipt
+steps are listed separately in the workflow.
+
+### When a documentation change can reuse results
+
+Only a pull request into main can use `checks (docs)`. The
+[classifier from the base revision](../scripts/ci-scope.mjs) compares the Git
+trees and requires a successful full Verify run for that exact main commit.
+The permitted changes are regular-file additions and edits to the two project
+READMEs, this reference, and the protocol maintainer's handoff and work log.
+If the base run is still pending or its result cannot be read, expect the full
+matrix. A failed Git comparison blocks the short path.
+
+The documentation path still checks the dependency audit, browser parity,
+SDK package, specifications, links, policy and historical receipts. The
+trusted PR policy and independent approval process apply to both paths.
+New revisions supersede earlier first-attempt Verify runs on the same PR.
+Every push to main runs the full matrix before a release candidate can be built.
+
 ## Public continuity API and CLI
 
 The default `@mortal-os/core` export only verifies evidence. To create a signed
