@@ -38,6 +38,12 @@ Open **Inspect canonical evidence** to examine the signed history.
 **If A closes early** — B can still accept custody if it already received A’s
 signed proposal. Without that proposal, B cannot complete the handoff.
 
+**If the relay goes offline** — Once B has the file and A’s signed proposal, B can
+accept custody locally. At sequence 2, B can continue without waiting for A’s
+presence to change. Sequence 3 and the download are available even while publication is
+pending. Keep B's tab open. It retries the same signed public records in order.
+Closing or reloading the tab loses this demo's local state and unsent records.
+
 ## What the experiment shows
 
 - **Transport.** The file travels over a direct WebRTC data channel. A relay carries connection signals and public records. If the browsers cannot connect directly, the Lab cannot transfer the file.

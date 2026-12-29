@@ -139,7 +139,8 @@ async function runHandoff({ launchOptions, locale, profileA, profileB, relayMetr
     await pageB.click("#continuity-continue");
     await pageB.waitForFunction(() => {
       const proof = globalThis.__MORTALOS_LAB__.publicSnapshot().continuity;
-      return proof.progress.continue && proof.participant?.sequence === "3";
+      return proof.progress.continue && proof.participant?.sequence === "3" &&
+        proof.publication.state === "synced";
     });
     const continued = await pageB.evaluate(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity);
     assertParticipant(continued, { pulseCount: 2, role: "B", sequence: "3", signingAuthority: true });

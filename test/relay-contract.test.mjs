@@ -3,6 +3,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { canonicalBytes } from "../src/index.mjs";
+import { createRelayFrame, createRelayMessage } from "../src/transport/protocol.mjs";
+import { createContinuityPublication } from "../lab/continuity-publication.mjs";
 import { HttpRelayTransport } from "../lab/transport/http-relay.mjs";
 import { resolveWindowsWorkerdBinary } from "../scripts/resolve-workerd-binary.mjs";
 import { RELAY_RATE_POLICY, relayTwoBrowserRequestBudget } from "../src/transport/relay-policy.mjs";
@@ -37,6 +40,66 @@ test("HTTP relay publisher owns borrowed bytes before the network await", async 
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("publication retries owned bytes in order after a timeout or unrelated acknowledgement", async (t) => {
+  const lifecycle = JSON.parse(await readFile(new URL("./vectors/lifecycle.json", import.meta.url)));
+  const messages = lifecycle.steps.slice(0, 2).map((step) => canonicalBytes(createRelayMessage(step)));
+  const observed = [];
+  const transport = {
+    async publish(bytes, signal) {
+      observed.push(bytes.slice());
+      if (observed.length === 1) {
+        bytes.fill(0);
+        return new Promise((resolve, reject) => {
+          signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+        });
+      }
+      if (observed.length === 2) return { frame: createRelayFrame(2, messages[1]) };
+      return { frame: createRelayFrame(observed.length - 2, bytes), duplicate: true };
+    }
+  };
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const queue = createContinuityPublication(transport, () => {});
+  const original = messages[0].slice();
+  queue.enqueue(original);
+  original.fill(1);
+  queue.enqueue(messages[1]);
+  assert.deepEqual(observed, [messages[0]]);
+  for (const elapsed of [10_000, 3_000]) {
+    t.mock.timers.tick(elapsed);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(queue.snapshot, { pending: 2, state: "retrying" });
+  }
+  t.mock.timers.tick(6_000);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(observed, [messages[0], messages[0], messages[0], messages[1]]);
+  assert.deepEqual(queue.snapshot, { pending: 0, state: "synced" });
+  queue.close();
+});
+
+test("closing a publication cancels the in-flight request and all further delivery", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let calls = 0;
+  let active;
+  const transport = {
+    publish(bytes, signal) {
+      calls++;
+      active = signal;
+      return new Promise((resolve, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+      });
+    }
+  };
+  const queue = createContinuityPublication(transport, () => {});
+  queue.enqueue(new Uint8Array([1]));
+  queue.enqueue(new Uint8Array([2]));
+  queue.close();
+  assert.equal(active.aborted, true);
+  await new Promise((resolve) => setImmediate(resolve));
+  t.mock.timers.tick(60_000);
+  assert.equal(calls, 1);
+  assert.equal(queue.snapshot.pending, 0);
 });
 
 test("relay cadence keeps two active browsers plus an explicit burst below the shared room ceiling", () => {
