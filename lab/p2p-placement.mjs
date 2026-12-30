@@ -102,15 +102,21 @@ export function installP2pPlacementHarness() {
     async sign(name, messageBase64Url) {
       return (await ensureSigner(name)).sign(documentBytes(messageBase64Url));
     },
-    async startOffer(endpointId) {
-      const created = await ManualWebRtcParticipantTransport.createOffer({ endpointId });
+    async startOffer(endpointId, iceConfiguration) {
+      const created = await ManualWebRtcParticipantTransport.createOffer({ endpointId, iceConfiguration });
       bind(created.transport);
       return created.signal;
     },
-    async acceptOffer(endpointId, offer) {
-      const accepted = await ManualWebRtcParticipantTransport.acceptOffer({ endpointId, offer });
+    async acceptOffer(endpointId, offer, iceConfiguration) {
+      const accepted = await ManualWebRtcParticipantTransport.acceptOffer({ endpointId, offer, iceConfiguration });
       bind(accepted.transport);
       return accepted.signal;
+    },
+    async selectedRoute() {
+      const current = transport;
+      const route = await current.selectedRoute();
+      if (current !== transport) throw new Error("P2P_TRANSPORT: channel replaced");
+      return route;
     },
     async completeAnswer(answer) {
       await transport.complete(answer);
@@ -130,8 +136,10 @@ export function installP2pPlacementHarness() {
       return response.frame.message_id;
     },
     async waitArtifact(artifactKind, requestId, timeoutMs = 10_000) {
+      const current = transport;
       const started = Date.now();
       while (Date.now() - started < timeoutMs) {
+        if (current !== transport) throw new Error("P2P_TRANSPORT: channel replaced");
         const index = artifacts.findIndex((entry) =>
           entry.artifact_kind === artifactKind && entry.request_id === requestId);
         if (index >= 0) {

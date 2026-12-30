@@ -26,6 +26,7 @@ import { installProductContinuityHarness } from "./product-continuity.mjs";
 import { createContinuityPublication } from "./continuity-publication.mjs";
 import { ProductContinuityEvidenceView } from "./product-continuity-evidence-view.mjs";
 import "./p2p-placement.mjs";
+import { createFilePilot } from "./transport/file-pilot.mjs";
 import { scenarioApiUrl } from "./runtime-endpoints.mjs";
 import { createCuratedScenarioProposal, SCENARIO_REQUEST_FORMAT } from "./scenario-contract.mjs";
 import { compileScenario, runCompiledScenario } from "./scenario-compiler.mjs";
@@ -63,6 +64,13 @@ let logIndex = 1;
 const continuityRoomParameter = new URLSearchParams(globalThis.location.search).get("room");
 let continuityJoinMode = new URLSearchParams(globalThis.location.search).get("join") === "1";
 let continuityRole = continuityJoinMode ? "B" : "A";
+const pilot = new URLSearchParams(location.search).get("pilot") === "1"
+  ? createFilePilot(continuityRole) : null;
+let reconnecting = false;
+let reconnectFailed = false;
+let replacementAnswerSeen = false;
+let proposalPending = false;
+let proposalSent = false;
 function newContinuityEndpoint(role) {
   return `${role}-${encodeBase64Url(crypto.getRandomValues(new Uint8Array(8)))}`;
 }
@@ -259,7 +267,10 @@ function validateContinuityFileMaterial(value) {
 }
 
 function startFileTask(task) {
-  task.catch(renderContinuityFailure);
+  const round = pilot?.round;
+  task.catch(error => {
+    if (round === pilot?.round && !continuityProgress.offline) renderContinuityFailure(error);
+  });
 }
 
 function setStatus(element, text, state = "neutral") {
@@ -344,6 +355,12 @@ function continuityHealth() {
 }
 
 function renderContinuityFailure(error) {
+  if (pilot) {
+    if (reconnecting) reconnectFailed = true;
+    const code = /^(WEBRTC_(OPEN_TIMEOUT|ICE_TIMEOUT|CONNECTION_CLOSED|ROUTE_UNAVAILABLE))$/u.test(error?.code)
+      ? error.code : "FILE_PILOT_FAILED";
+    error = new Error(code);
+  }
   const message = error instanceof Error ? error.message : String(error);
   const code = typeof error?.code === "string"
     ? error.code
@@ -372,7 +389,7 @@ function renderPublication() {
 }
 
 function canAcceptFile() {
-  return continuityRole === "B" && fileMode !== "readonly" && !continuityActionPending && !continuityProgress.handoff &&
+  return continuityRole === "B" && !reconnecting && fileMode !== "readonly" && !continuityActionPending && !continuityProgress.handoff &&
     Boolean(continuityFileProposal && continuityFileRecovered);
 }
 
@@ -428,7 +445,8 @@ function renderContinuity(message = null, stateKind = "neutral") {
       ? t("continuityFileQuorum")
       : fileMaterial?.resource_root ? shorten(fileMaterial.resource_root, 12, 7) : t("continuityFileAwaiting");
   byId("continuity-file-integrity").title = fileMaterial?.resource_root ?? "";
-  byId("continuity-byte-path").textContent = continuityP2pReady
+  const paths = pilot?.routes.map(route => route.path_class).join(" → ");
+  byId("continuity-byte-path").textContent = paths ? "WebRTC · " + paths : continuityP2pReady
     ? t("continuityFileDirect")
     : t("continuityFileLocalOnly");
   byId("continuity-stage").textContent = fileMode === "readonly" ? t("continuityReadOnly") : continuityProgress.continue
@@ -469,7 +487,19 @@ function renderContinuity(message = null, stateKind = "neutral") {
     : savedFilePresent && !busy ? t("continuityExisting") : t("continuitySession");
   byId("continuity-create").disabled = busy || fileMode === "readonly" || !continuityFile;
   byId("continuity-join").disabled = busy || fileMode === "readonly" || !/^[A-Za-z0-9_-]{22}$/.test(continuityRoomId ?? "");
-  byId("continuity-approve").disabled = continuityRole !== "A" || !continuityJoinRequest || !continuityFileHandoffRequest || continuityProgress.handoff;
+  const eligible = continuityRole === "A" && continuityFileHandoffRequest &&
+    !continuityProgress.handoff && !proposalPending && !proposalSent && !reconnecting;
+  byId("continuity-approve").disabled = !eligible;
+  byId("continuity-reconnect").hidden = !(eligible && pilot?.round === 1 && !continuityFileProposal &&
+    paths !== "relay");
+  byId("continuity-reconnect").textContent = t("continuityReconnect");
+  const exportable = pilot && paths && (continuityRole === "A"
+    ? continuityProgress.offline && continuityProgress.handoff : continuityFileProgress.continued);
+  byId("continuity-private-export").hidden = !exportable;
+  byId("continuity-private-export").textContent = t("continuityPrivateExport");
+  byId("continuity-network").hidden = !pilot;
+  byId("continuity-network").textContent = t(reconnectFailed ? "continuityReconnectFailed" :
+    reconnecting ? "continuityReconnecting" : "continuityPilot");
   byId("continuity-accept").disabled = !canAcceptFile();
   const continueButton = byId("continuity-continue");
   continueButton.disabled = !canContinueFile();
@@ -495,13 +525,36 @@ function relayRecordBytes(record) {
   return canonicalBytes(createRelayMessage(record));
 }
 
+function publishHandoffRequest() {
+  return p2pPlacement.publishArtifact(
+    "continuity-handoff-request",
+    fileRequestId("file-handoff-request"),
+    encodeCanonicalDocument(continuityFileHandoffRequest)
+  );
+}
+
+function publishFileMaterial() {
+  return p2pPlacement.publishResource(
+    encodeCanonicalDocument(continuityFileMaterial),
+    fileRequestId("file-material")
+  );
+}
+
 async function waitForFileHandoffRequest() {
   const received = await p2pPlacement.waitArtifact(
     "continuity-handoff-request",
     fileRequestId("file-handoff-request"),
     600_000
   );
+  if (reconnecting) {
+    // Require the request previously received over the first channel before
+    // releasing the same file on the replacement. No second signing request.
+    if (encodeCanonicalDocument(continuityFileHandoffRequest) !==
+        encodeCanonicalDocument(received.payload)) throw new Error("FILE_REQUEST_CHANGED");
+    await publishFileMaterial();
+  }
   continuityFileHandoffRequest = received.payload;
+  reconnecting = false;
   continuityJoinRequest = continuityFileHandoffRequest;
   continuityFileProgress.transferred = true;
   continuityProgress.join = true;
@@ -509,11 +562,13 @@ async function waitForFileHandoffRequest() {
 }
 
 async function waitForFileHandoffProposal() {
+  const round = pilot?.round;
   const received = await p2pPlacement.waitArtifact(
     "continuity-handoff-proposal",
     fileRequestId("file-handoff-proposal"),
     600_000
   );
+  if (round !== pilot?.round) return;
   continuityFileProposal = received.payload;
   continuityProgress.stalled = false;
   renderContinuity(t("continuityFileProposalObserved"), "busy");
@@ -521,18 +576,20 @@ async function waitForFileHandoffProposal() {
 
 async function completeFileOffer(answerSignal) {
   if (continuityP2pReady) return;
+  pilot?.bindPeer(answerSignal);
   await p2pPlacement.completeAnswer(answerSignal);
+  if (pilot) await pilot.sample(p2pPlacement);
   continuityP2pReady = true;
-  await p2pPlacement.publishResource(
-    encodeCanonicalDocument(continuityFileMaterial),
-    fileRequestId("file-material")
-  );
+  if (!reconnecting) await publishFileMaterial();
   startFileTask(waitForFileHandoffRequest());
   renderContinuity(t("continuityFileDirectReady"), "busy");
 }
 
 async function recoverTransferredFile() {
   const received = await p2pPlacement.recoverResource(fileRequestId("file-material"), 120_000);
+  if (reconnecting && received.resource_base64url !== encodeCanonicalDocument(continuityFileMaterial)) {
+    throw new Error("FILE_RECONNECT_MISMATCH");
+  }
   continuityFileMaterial = validateContinuityFileMaterial(
     decodeCanonicalDocument(received.resource_base64url)
   );
@@ -549,30 +606,85 @@ async function recoverTransferredFile() {
     inspected.sequence !== continuityParticipant?.publicState.sequence
   ) throw new Error("FILE_CONTINUITY_RECOVERY: public evidence mismatch");
   continuityFileRecovered = Object.freeze({ capsule: continuityFileMaterial.capsule });
-  continuityFileHandoffRequest = fileCustody
+  continuityFileHandoffRequest ??= fileCustody
     ? await fileCustody.request(continuityFileMaterial.capsule)
     : await productContinuity.handoffRequest(continuityFileMaterial.capsule);
   continuityJoinRequest = continuityFileHandoffRequest;
-  await p2pPlacement.publishArtifact(
-    "continuity-handoff-request",
-    fileRequestId("file-handoff-request"),
-    encodeCanonicalDocument(continuityFileHandoffRequest)
-  );
+  if (!reconnecting) await publishHandoffRequest();
   continuityFileProgress.transferred = true;
+  reconnecting = false;
   startFileTask(waitForFileHandoffProposal());
   renderContinuity(t("continuityFileTransferred"), "accept");
 }
+
+// A single replacement is allowed after B's verified transfer and before A signs.
+// Re-send identical material and B's existing request over a new ordered channel.
+byId("continuity-reconnect").addEventListener("click", async () => {
+  if (!pilot || byId("continuity-reconnect").hidden || reconnecting || proposalPending ||
+      continuityFileProposal || pilot.round !== 1 || continuityRole !== "A") return;
+  reconnecting = true;
+  continuityP2pReady = false;
+  renderContinuity(t("continuityReconnecting"), "busy");
+  try {
+    p2pPlacement.closeTransport();
+    const { ice } = await pilot.begin(continuityRoomId);
+    const signal = await p2pPlacement.startOffer(continuityEndpointId, ice);
+    await continuityTransport.publish(continuityArtifactBytes(
+      "webrtc-offer", fileRequestId("webrtc-2"), { format: "mortalos-webrtc-relay-signal/1", signal }
+    ));
+  } catch (error) {
+    renderContinuityFailure(error);
+  }
+});
+
+async function replaceFileChannel(artifact) {
+  if (pilot.round !== 1 || continuityFileProposal || continuityProgress.handoff ||
+      !continuityFileHandoffRequest || continuityActionPending || fileMode === "readonly" ||
+      pilot.routes[0]?.path_class === "relay") return;
+  reconnecting = true;
+  continuityP2pReady = false;
+  renderContinuity(t("continuityReconnecting"), "busy");
+  const { ice } = await pilot.begin(continuityRoomId);
+  pilot.bindPeer(artifact.payload.signal);
+  const signal = await p2pPlacement.acceptOffer(continuityEndpointId, artifact.payload.signal, ice);
+  await continuityTransport.publish(continuityArtifactBytes(
+    "webrtc-answer", fileRequestId("webrtc-2"), { format: "mortalos-webrtc-relay-signal/1", signal }
+  ));
+  await p2pPlacement.ready();
+  await pilot.sample(p2pPlacement);
+  continuityP2pReady = true;
+  await publishHandoffRequest();
+  await recoverTransferredFile();
+}
+
+byId("continuity-private-export").addEventListener("click", () => {
+  if (!byId("continuity-private-export").hidden) {
+    pilot.download(continuityFileAccepted, continuityFileRecovered, continuityFileContinued);
+  }
+});
 
 async function observeContinuityFrame(frame) {
   const opened = decodeRelayFrame(frame);
   if (continuityProcessed.has(opened.message_id)) return;
   const artifact = continuityArtifact(opened);
+  if (pilot && artifact?.request_id === fileRequestId("webrtc-2")) {
+    continuityProcessed.add(opened.message_id);
+    if (artifact.payload.format !== "mortalos-webrtc-relay-signal/1") return;
+    if (continuityRole === "B" && artifact.artifact_kind === "webrtc-offer") {
+      startFileTask(replaceFileChannel(artifact));
+    } else if (continuityRole === "A" && artifact.artifact_kind === "webrtc-answer" &&
+               pilot.round === 2 && reconnecting && !replacementAnswerSeen) {
+      replacementAnswerSeen = true;
+      startFileTask(completeFileOffer(artifact.payload.signal));
+    }
+    return;
+  }
   if (
     artifact?.artifact_kind === "webrtc-answer" &&
     artifact.request_id === fileRequestId("webrtc") &&
     continuityRole === "A"
   ) {
-    await completeFileOffer(artifact.payload.signal);
+    if (!pilot || pilot.round === 1) await completeFileOffer(artifact.payload.signal);
   } else if (opened.record?.envelope?.kind === "mortalos.pulse" && continuityParticipant) {
     const currentSequence = BigInt(continuityParticipant.publicState.sequence ?? "0");
     const incomingSequence = BigInt(opened.record.envelope.body.sequence);
@@ -792,13 +904,13 @@ byId("continuity-create").addEventListener("click", async () => {
   try {
     if (!continuityFile) throw new Error("FILE_CONTINUITY_FILE: select a bounded file first");
     continuityRoomId = createRoomId();
+    const ticket = await pilot?.begin(continuityRoomId);
     const originAuthority = await productContinuity.initialize();
-    continuityFileMaterial = materializeContinuityFile(
-      await productContinuity.createFromFile(continuityFile),
-      continuityFile
-    );
+    const created = await productContinuity.createFromFile(continuityFile, ticket?.nonce);
+    pilot?.rememberCreation(created);
+    continuityFileMaterial = materializeContinuityFile(created, continuityFile);
     await p2pPlacement.initialize("consumer");
-    const directOffer = await p2pPlacement.startOffer(continuityEndpointId);
+    const directOffer = await p2pPlacement.startOffer(continuityEndpointId, ticket?.ice);
     const evidence = productContinuity.evidence(continuityFileMaterial.capsule);
     continuityParticipant = new ProductContinuityEvidenceView(
       continuityEndpointId,
@@ -821,6 +933,7 @@ byId("continuity-create").addEventListener("click", async () => {
     const join = new URL(currentLocale === "ko" ? "/ko/" : "/", globalThis.location.origin);
     join.searchParams.set("room", continuityRoomId);
     join.searchParams.set("join", "1");
+    if (pilot) join.searchParams.set("pilot", "1");
     join.hash = "continuity-proof";
     continuityJoinUrl = join.href;
     continuityProgress.create = true;
@@ -855,11 +968,13 @@ byId("continuity-join").addEventListener("click", async () => {
     if (!offerArtifact || offerArtifact.payload.format !== "mortalos-webrtc-relay-signal/1") {
       throw new Error("FILE_CONTINUITY_SIGNAL: bounded WebRTC offer unavailable");
     }
+    const ticket = await pilot?.begin(continuityRoomId);
+    pilot?.bindPeer(offerArtifact.payload.signal);
     if (save) fileCustody = createFileCustody();
     const successorAuthority = fileCustody
       ? await fileCustody.prepare(continuityRoomId) : await productContinuity.initialize();
     await p2pPlacement.initialize("provider");
-    const directAnswer = await p2pPlacement.acceptOffer(continuityEndpointId, offerArtifact.payload.signal);
+    const directAnswer = await p2pPlacement.acceptOffer(continuityEndpointId, offerArtifact.payload.signal, ticket?.ice);
     continuityParticipant = new ProductContinuityEvidenceView(
       continuityEndpointId,
       publicRecords,
@@ -873,6 +988,7 @@ byId("continuity-join").addEventListener("click", async () => {
     ));
     continuityProcessed.add(answered.frame.message_id);
     await p2pPlacement.ready();
+    if (pilot) await pilot.sample(p2pPlacement);
     continuityP2pReady = true;
     await recoverTransferredFile();
     startPublication();
@@ -893,8 +1009,11 @@ byId("continuity-join").addEventListener("click", async () => {
 });
 
 byId("continuity-approve").addEventListener("click", async () => {
+  if (byId("continuity-approve").disabled || proposalPending || proposalSent || reconnecting) return;
+  proposalPending = true;
+  renderContinuity();
   try {
-    continuityFileProposal = await productContinuity.handoffPropose(
+    continuityFileProposal ??= await productContinuity.handoffPropose(
       continuityFileMaterial.capsule,
       continuityFileHandoffRequest
     );
@@ -903,9 +1022,13 @@ byId("continuity-approve").addEventListener("click", async () => {
       fileRequestId("file-handoff-proposal"),
       encodeCanonicalDocument(continuityFileProposal)
     );
+    proposalSent = true;
     renderContinuity(t("continuityProposalSent"), "busy");
   } catch (error) {
     renderContinuityFailure(error);
+  } finally {
+    proposalPending = false;
+    renderContinuity();
   }
 });
 
@@ -952,8 +1075,10 @@ byId("continuity-accept").addEventListener("click", async () => {
 });
 
 byId("continuity-remove-a").addEventListener("click", () => {
+  if (byId("continuity-remove-a").disabled) return;
   continuityParticipant.removeAuthority();
   productContinuity.terminate();
+  pilot?.retire(continuityFileObserved?.head_hash);
   p2pPlacement.destroy();
   continuityP2pReady = false;
   continuityTransport.close();
@@ -1717,6 +1842,7 @@ globalThis.__MORTALOS_LAB__ = Object.freeze({
           private_material_exposed: false,
           valid_copies: continuityFileRecovered?.valid_copies ?? null,
           progress: { ...continuityFileProgress },
+          routes: pilot?.routes ?? [],
           resource_root: continuityFileMaterial?.resource_root ?? null,
           resource_size: continuityFileMaterial?.resource_size ?? continuityFile?.size ?? 0,
           transport: p2pPlacement.snapshot()

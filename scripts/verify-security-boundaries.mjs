@@ -59,6 +59,7 @@ const SECURITY_EXPORT_SCOPES = Object.freeze([
   "src/state/recovery.mjs",
   "src/transport/corpus.mjs",
   "src/transport/chunk-data-plane.mjs",
+  "lab/transport/file-pilot.mjs",
   "lab/transport/webrtc-peer.mjs"
 ]);
 const REQUIRED_ENTRYPOINTS = Object.freeze([
@@ -235,6 +236,7 @@ const OWNERSHIP_PROVENANCE = Object.freeze({
 });
 
 const OWNERSHIP_MODULE_DIGESTS = Object.freeze({
+  "lab/transport/file-pilot.mjs": "38349a9fd55fe37b0bee63ca29ba104f175386296607222cca68fcd7c793f560",
   "cli/node-authority.mjs": "1382e82cf9cd5e7d129dee4f89a0e6e270c3dc326dc6d8ae82973a2a8896b0cd",
   "lab/distributed/http-counter-replica.mjs": "a2cdda85d3b77347f69237eab4f23a7de258573f50f2a30ae83cc7832d17a5ac",
   "lab/live-incubator.mjs": "c813cfe5a98f6415ab8310f18c36a7db7c5100b499f5dde037b8575c57db988c",
@@ -299,6 +301,7 @@ const SYNC_TRUST_BOUNDARY_MODULE_DIGESTS = Object.freeze({
 // exemption. Pin both its exact function and its complete module so any drift
 // requires the reviewer to revisit the classification before CI can pass.
 const CLASSIFICATION_DIGESTS = Object.freeze({
+  "lab/transport/file-pilot.mjs:export async function requestPilotIce": "8434eb3e59d2cdd6489a25f6272dc00fd4a0e643645250c1718549354b9d7f9f",
   "lab/placement/admission-ceremony-client.mjs:export async function runPlacementAdmissionHttpCeremony": "dd80bb8d195f9ec07ec31237170c4536824f24fa1ff88763ccdaa062b8bac7e1",
   "lab/placement/admission-ceremony-client.mjs:export async function runPlacementAdmissionHttpCeremonyRole": "54c6bea33ff10fcb3702c42de79d1366a50fca56061ec36bb02f47df91706e21",
   "lab/placement/admission-deployment-plan-activation.mjs:export async function acceptPlacementAdmissionDeploymentPlan": "1a9e7946e6f3304f6523132e7b47af8e410cf76ef18625db88e813305f2c09b8",

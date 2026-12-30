@@ -4371,3 +4371,21 @@ result, and reproducible verification.
   including a role change. Keep key IDs out of the public observation.
 - Focused SDK tests (3), security boundaries (26) and links passed. Require
   a new exact-head review and CI before merge.
+
+## 2026-12-30 KST — Private R2 WebRTC file pilot
+
+- Start from #72 on main at `36f7ac323a997f92c8a0df19e6a64ecb8eccd010`.
+  Wire temporary, same-origin ICE tickets and selected route samples into
+  both Lab peers. Restrict channel replacement to one pre-approval retry
+  of the same transfer. Leave the public Lab on its existing default.
+- The isolated Chromium and coturn rehearsal passed three forced relay
+  sizes and one host-to-relay replacement. Offline C checked the original,
+  download, signed checkpoints and nine copy/receipt pairs per case.
+  Repeat from the clean commit before opening the PR. Proof files contain
+  the original and stay in the disposable private volume.
+- Passed pilot, CI and governance tests (40), Lab (23), i18n (2), security
+  boundaries (26), Continuity (10), release tests (10), UX, visible file
+  recovery including restart, Lab build, static checks and dependency audit.
+- Hand off to `reviewer-merge-gate` for a fresh review. One operator and
+  Docker host only. Hold physical-device acceptance. No live campaign
+  samples, public TURN service or stage promotion.
