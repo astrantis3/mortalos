@@ -5,6 +5,25 @@ not active locks.
 
 ## Active intent
 
+### Restore verified file custody after restarting browser B
+
+- Branch: `agent/codex-protocol-kernel--saved-file-restart`
+- Base: `807147552257fe2a10945a8e8623a4e795165f2e` (fetched origin/main after PR #70)
+- Shared paths: `lab/app.mjs`, `lab/product-continuity.mjs`,
+  `lab/storage/file-custody.mjs`, `lab/continuity-publication.mjs`,
+  `lab/index.html`, `lab/i18n/en.mjs`, `lab/i18n/ko.mjs`,
+  `scripts/verify-visible-file-continuity-chromium.mjs`,
+  `scripts/verify-file-restart.mjs`, `README.md`, `README.ko.md`.
+- Keep existing ephemeral use by default. Opted-in B stores its own
+  non-extractable key, signing journal, verified recovery material and public
+  delivery progress locally. Restore and advance without A or the relay.
+  Reject incomplete records, wrong keys, expiry and competing tabs.
+- Verify cold Chromium restarts, exact downloads, independent Node replay,
+  offline and online behavior, negative cases, UI, storage, relay and CI.
+  Hand off to reviewer-merge-gate. No change to the wire protocol or to #66.
+
+## Previous intent
+
 ### Continue locally after a verified file handoff
 
 - Branch: `agent/codex-protocol-kernel--offline-continuation`

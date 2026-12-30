@@ -12,6 +12,7 @@ import { staticReplacements } from "./i18n/ko.mjs";
 import { BrowserIncubator } from "./live-incubator.mjs";
 import { DurableParticipant } from "./participant/durable-participant.mjs";
 import { durableStoreExists } from "./storage/durable-store.mjs";
+import { createFileCustody, fileCustodySupported, hasSavedFile } from "./storage/file-custody.mjs";
 import { createRoomId, HttpRelayTransport } from "./transport/http-relay.mjs";
 import { RELAY_RATE_POLICY } from "../src/transport/relay-policy.mjs";
 import {
@@ -60,9 +61,17 @@ let turnstileToken = null;
 let turnstileWidgetId = null;
 let logIndex = 1;
 const continuityRoomParameter = new URLSearchParams(globalThis.location.search).get("room");
-const continuityJoinMode = new URLSearchParams(globalThis.location.search).get("join") === "1";
-const continuityRole = continuityJoinMode ? "B" : "A";
-const continuityEndpointId = `${continuityRole}-${encodeBase64Url(crypto.getRandomValues(new Uint8Array(8)))}`;
+let continuityJoinMode = new URLSearchParams(globalThis.location.search).get("join") === "1";
+let continuityRole = continuityJoinMode ? "B" : "A";
+function newContinuityEndpoint(role) {
+  return `${role}-${encodeBase64Url(crypto.getRandomValues(new Uint8Array(8)))}`;
+}
+let continuityEndpointId = newContinuityEndpoint(continuityRole);
+let fileStorageAvailable = fileCustodySupported();
+let savedFilePresent = false;
+let fileCustody = null;
+let fileMode = "session";
+let fileExpiryTimer = null;
 let continuityParticipant = null;
 let continuityTransport = null;
 let continuityPublication = null;
@@ -324,6 +333,8 @@ function renderJoinQr(value) {
 }
 
 function continuityHealth() {
+  if (fileMode === "readonly") return t("continuityReadOnly");
+  if (fileMode === "restored") return t("continuityLocalB");
   if (!continuityProgress.create) return t("continuityHealthReady");
   if (continuityProgress.stalled) return t("continuityHealthStalled");
   if (continuityProgress.offline) return t("continuityHealthAOffline");
@@ -348,17 +359,20 @@ function renderPublication() {
   info.hidden = !state || state === "idle";
   if (!info.hidden) {
     const message = state === "synced" ? t("continuityPublicationSynced")
+      : fileCustody && state === "retrying" ? t("continuitySavedRetrying")
+      : fileCustody ? t("continuitySavedSending")
       : state === "retrying" ? t("continuityPublicationRetrying")
         : t("continuityPublicationPending");
     if (info.textContent !== message) info.textContent = message;
   }
-  byId("continuity-relay").textContent = !continuityTransport ? t("continuityRelayDisconnected")
+  byId("continuity-relay").textContent = fileMode === "restored" && (!state || state === "synced")
+    ? t("continuityRelayIdle") : !continuityTransport ? t("continuityRelayDisconnected")
     : continuityPresenceUnavailable || state === "retrying" ? t("continuityRelayUnavailable")
       : t("continuityRelayConnected");
 }
 
 function canAcceptFile() {
-  return continuityRole === "B" && !continuityActionPending && !continuityProgress.handoff &&
+  return continuityRole === "B" && fileMode !== "readonly" && !continuityActionPending && !continuityProgress.handoff &&
     Boolean(continuityFileProposal && continuityFileRecovered);
 }
 
@@ -382,7 +396,7 @@ function renderContinuity(message = null, stateKind = "neutral") {
   byId("continuity-sequence").textContent = state?.sequence ?? "—";
   byId("continuity-state").textContent = t("pulseCount", { count: state?.pulse_count ?? 0 });
   byId("continuity-quorum").textContent = t("continuityQuorum");
-  byId("continuity-custody").textContent = state?.signing_authority
+  byId("continuity-custody").textContent = fileMode === "readonly" ? t("continuityReadOnly") : state?.signing_authority
     ? continuityRole === "A" ? t("continuityCustodyA") : t("continuityCustodyB")
     : continuityProgress.handoff ? t("continuityCustodyMoved") : t("continuityCustodyNone");
   renderPublication();
@@ -396,7 +410,7 @@ function renderContinuity(message = null, stateKind = "neutral") {
     : continuityFile
       ? `${continuityFile.name} · ${continuityFile.size.toLocaleString()} bytes`
       : t("continuityFileNone");
-  byId("continuity-file-proof").textContent = continuityFileProgress.continued
+  byId("continuity-file-proof").textContent = fileMode === "restored" ? t("continuityRestored") : continuityFileProgress.continued
     ? t("continuityFileContinued")
     : continuityFileProgress.recovered
       ? t("continuityFileRecovered")
@@ -405,7 +419,9 @@ function renderContinuity(message = null, stateKind = "neutral") {
         : continuityFileProgress.selected
           ? t("continuityFileSelected")
           : continuityJoinMode ? t("continuityFileWaiting") : t("continuityFileLocal");
-  byId("continuity-file-integrity").textContent = continuityFileProgress.continued
+  byId("continuity-file-integrity").textContent = fileMode === "restored"
+    ? t("continuityVerifiedCopies", { count: continuityFileRecovered.valid_copies })
+    : continuityFileProgress.continued
     ? t("continuityFileExact")
     : continuityFileProgress.recovered
       ? t("continuityFileQuorum")
@@ -414,7 +430,7 @@ function renderContinuity(message = null, stateKind = "neutral") {
   byId("continuity-byte-path").textContent = continuityP2pReady
     ? t("continuityFileDirect")
     : t("continuityFileLocalOnly");
-  byId("continuity-stage").textContent = continuityProgress.continue
+  byId("continuity-stage").textContent = fileMode === "readonly" ? t("continuityReadOnly") : continuityProgress.continue
     ? t("continuityStageContinued")
     : continuityProgress.stalled
       ? t("continuityStageStalled")
@@ -437,8 +453,21 @@ function renderContinuity(message = null, stateKind = "neutral") {
   }
   byId("continuity-create").hidden = continuityJoinMode;
   byId("continuity-join").hidden = !continuityJoinMode;
-  byId("continuity-create").disabled = Boolean(continuityParticipant) || !continuityFile;
-  byId("continuity-join").disabled = Boolean(continuityParticipant) || !/^[A-Za-z0-9_-]{22}$/.test(continuityRoomId ?? "");
+  const busy = continuityActionPending || Boolean(continuityParticipant);
+  const canSave = fileStorageAvailable && !savedFilePresent;
+  byId("continuity-save-option").hidden = !continuityJoinMode || busy || !canSave;
+  byId("continuity-save").disabled = busy || !canSave;
+  byId("continuity-restore").hidden = !savedFilePresent || Boolean(continuityParticipant);
+  byId("continuity-restore").disabled = busy;
+  byId("continuity-forget").hidden = !savedFilePresent || (Boolean(continuityParticipant) && fileMode === "session");
+  byId("continuity-forget").disabled = continuityActionPending;
+  const retention = byId("continuity-retention");
+  retention.hidden = !continuityJoinMode && !savedFilePresent && fileMode === "session";
+  retention.textContent = fileMode === "readonly" ? t("continuityReadOnly")
+    : fileMode === "saved" || fileMode === "restored" ? t("continuitySaved")
+    : savedFilePresent && !busy ? t("continuityExisting") : t("continuitySession");
+  byId("continuity-create").disabled = busy || fileMode === "readonly" || !continuityFile;
+  byId("continuity-join").disabled = busy || fileMode === "readonly" || !/^[A-Za-z0-9_-]{22}$/.test(continuityRoomId ?? "");
   byId("continuity-approve").disabled = continuityRole !== "A" || !continuityJoinRequest || !continuityFileHandoffRequest || continuityProgress.handoff;
   byId("continuity-accept").disabled = !canAcceptFile();
   const continueButton = byId("continuity-continue");
@@ -519,7 +548,9 @@ async function recoverTransferredFile() {
     inspected.sequence !== continuityParticipant?.publicState.sequence
   ) throw new Error("FILE_CONTINUITY_RECOVERY: public evidence mismatch");
   continuityFileRecovered = Object.freeze({ capsule: continuityFileMaterial.capsule });
-  continuityFileHandoffRequest = await productContinuity.handoffRequest(continuityFileMaterial.capsule);
+  continuityFileHandoffRequest = fileCustody
+    ? await fileCustody.request(continuityFileMaterial.capsule)
+    : await productContinuity.handoffRequest(continuityFileMaterial.capsule);
   continuityJoinRequest = continuityFileHandoffRequest;
   await p2pPlacement.publishArtifact(
     "continuity-handoff-request",
@@ -595,6 +626,135 @@ function startContinuitySubscription(startAfter = 0) {
   }
 }
 
+function showFileDownload(recovered) {
+  if (continuityFileDownloadUrl) URL.revokeObjectURL(continuityFileDownloadUrl);
+  continuityFileDownloadUrl = URL.createObjectURL(new Blob(
+    [decodeBase64Url(recovered.resource)], { type: continuityFileMaterial.media_type }
+  ));
+  const download = byId("continuity-download");
+  download.href = continuityFileDownloadUrl;
+  download.download = continuityFileMaterial.file_name;
+  download.hidden = false;
+}
+
+function fileReadOnly(message) {
+  clearTimeout(fileExpiryTimer);
+  continuityPublication?.close();
+  continuityPublication = null;
+  continuityUnsubscribe?.();
+  continuityTransport?.close();
+  continuityTransport = null;
+  if (continuityPresenceTimer) clearInterval(continuityPresenceTimer);
+  continuityPresenceTimer = null;
+  fileCustody?.close();
+  fileCustody = null;
+  continuityParticipant?.removeAuthority();
+  fileMode = "readonly";
+  renderContinuity(t(message), "reject");
+}
+
+function armFileExpiry() {
+  clearTimeout(fileExpiryTimer);
+  const session = fileCustody;
+  fileExpiryTimer = setTimeout(async () => {
+    try {
+      await session.expire();
+    } catch {
+      // Losing access to storage must also disable signing in the current tab.
+    } finally {
+      if (session === fileCustody) fileReadOnly("continuityFileExpired");
+    }
+  }, Math.max(0, fileCustody.expires - Date.now()));
+}
+
+function startPublication(synced = false) {
+  continuityPublication = createContinuityPublication(continuityTransport, renderPublication, {
+    acknowledge: fileCustody?.acknowledge, synced
+  });
+}
+
+async function checkSavedFile() {
+  try {
+    savedFilePresent = await hasSavedFile();
+  } catch {
+    fileStorageAvailable = false;
+  }
+  renderContinuity();
+}
+
+byId("continuity-restore").addEventListener("click", async () => {
+  if (continuityActionPending || continuityParticipant || !savedFilePresent) return;
+  continuityActionPending = true;
+  renderContinuity(t("continuityRestoring"), "busy");
+  try {
+    fileCustody = createFileCustody();
+    const restored = await fileCustody.restore(continuityRoomParameter);
+    const file = validateContinuityFileMaterial(restored.file);
+    const endpoint = newContinuityEndpoint("B");
+    const viewer = new ProductContinuityEvidenceView(
+      endpoint, productContinuity.evidence(file.capsule), restored.keyId
+    );
+    const current = viewer.publicState;
+    if (!current.signing_authority || current.head_hash !== file.head_hash ||
+        current.sequence !== file.sequence || current.organism_id !== file.organism_id) {
+      throw new Error("FILE_CUSTODY_EVIDENCE");
+    }
+    const transport = new HttpRelayTransport({ endpointId: endpoint, roomId: restored.room });
+    continuityJoinMode = true;
+    continuityRole = "B";
+    continuityEndpointId = endpoint;
+    continuityRoomId = restored.room;
+    continuityParticipant = viewer;
+    continuityTransport = transport;
+    continuityFileMaterial = file;
+    continuityFileRecovered = restored.recovered;
+    const continued = file.sequence === "3";
+    if (continued) continuityFileContinued = file;
+    else continuityFileAccepted = file;
+    Object.assign(continuityFileProgress, { transferred: true, handoff: true, recovered: true, continued });
+    Object.assign(continuityProgress, { create: true, join: true, handoff: true, continue: continued });
+    fileMode = "restored";
+    armFileExpiry();
+    showFileDownload(restored.recovered);
+    startPublication(restored.pending.length === 0);
+    for (const bytes of restored.pending) continuityPublication.enqueue(bytes);
+    renderContinuity(t("continuityRestored"), "accept");
+  } catch (error) {
+    fileReadOnly(error.message === "FILE_CUSTODY_BUSY" ? "continuityFileBusy" :
+      error.message === "FILE_CUSTODY_EXPIRED" ? "continuityFileExpired" : "continuityFileReadOnly");
+  } finally {
+    continuityActionPending = false;
+    renderContinuity();
+  }
+});
+
+byId("continuity-forget").addEventListener("click", async () => {
+  if (continuityActionPending || !savedFilePresent || !confirm(t("continuityForgetConfirm"))) return;
+  continuityActionPending = true;
+  renderContinuity();
+  try {
+    const session = fileCustody ?? createFileCustody();
+    try {
+      await session.remove();
+    } finally {
+      session.close();
+    }
+    savedFilePresent = false;
+    if (continuityFileDownloadUrl) URL.revokeObjectURL(continuityFileDownloadUrl);
+    continuityFileDownloadUrl = null;
+    byId("continuity-download").removeAttribute("href");
+    byId("continuity-download").hidden = true;
+    continuityFileAccepted = continuityFileContinued = continuityFileRecovered = continuityFileMaterial = null;
+    Object.assign(continuityFileProgress, { transferred: false, handoff: false, recovered: false, continued: false });
+    fileReadOnly("continuityFileRemoved");
+  } catch (error) {
+    fileReadOnly(error.message === "FILE_CUSTODY_BUSY" ? "continuityFileBusy" : "continuityForgetFailed");
+  } finally {
+    continuityActionPending = false;
+    renderContinuity();
+  }
+});
+
 byId("continuity-file").addEventListener("change", (event) => {
   const [file] = event.currentTarget.files ?? [];
   if (!file) {
@@ -662,8 +822,12 @@ byId("continuity-create").addEventListener("click", async () => {
 });
 
 byId("continuity-join").addEventListener("click", async () => {
+  if (continuityActionPending || continuityParticipant) return;
+  const save = byId("continuity-save").checked && !byId("continuity-save").disabled;
+  continuityActionPending = true;
   const button = byId("continuity-join");
   buttonBusy(button, true, t("continuityJoining"));
+  renderContinuity();
   try {
     continuityTransport = new HttpRelayTransport({ endpointId: continuityEndpointId, roomId: continuityRoomId });
     const frames = await continuityTransport.fetchRange(0);
@@ -678,7 +842,9 @@ byId("continuity-join").addEventListener("click", async () => {
     if (!offerArtifact || offerArtifact.payload.format !== "mortalos-webrtc-relay-signal/1") {
       throw new Error("FILE_CONTINUITY_SIGNAL: bounded WebRTC offer unavailable");
     }
-    const successorAuthority = await productContinuity.initialize();
+    if (save) fileCustody = createFileCustody();
+    const successorAuthority = fileCustody
+      ? await fileCustody.prepare(continuityRoomId) : await productContinuity.initialize();
     await p2pPlacement.initialize("provider");
     const directAnswer = await p2pPlacement.acceptOffer(continuityEndpointId, offerArtifact.payload.signal);
     continuityParticipant = new ProductContinuityEvidenceView(
@@ -696,7 +862,7 @@ byId("continuity-join").addEventListener("click", async () => {
     await p2pPlacement.ready();
     continuityP2pReady = true;
     await recoverTransferredFile();
-    continuityPublication = createContinuityPublication(continuityTransport, renderPublication);
+    startPublication();
     // subscribe() refreshes presence. Once the file is here, an unavailable
     // relay must not prevent B from using a proposal delivered over WebRTC.
     startContinuitySubscription();
@@ -704,8 +870,10 @@ byId("continuity-join").addEventListener("click", async () => {
     continuityProgress.join = true;
     renderContinuity(t("continuityJoined"), "accept");
   } catch (error) {
-    renderContinuityFailure(error);
+    if (fileCustody) fileReadOnly("continuityFileReadOnly");
+    else renderContinuityFailure(error);
   } finally {
+    continuityActionPending = false;
     buttonBusy(button, false);
     renderContinuity();
   }
@@ -733,10 +901,9 @@ byId("continuity-accept").addEventListener("click", async () => {
   continuityActionPending = true;
   renderContinuity();
   try {
-    const accepted = await productContinuity.handoffAccept(
-      continuityFileRecovered.capsule,
-      continuityFileProposal
-    );
+    const accepted = fileCustody
+      ? await fileCustody.accept(continuityFileMaterial, continuityFileProposal)
+      : await productContinuity.handoffAccept(continuityFileRecovered.capsule, continuityFileProposal);
     if (
       accepted.organism_id !== continuityFileMaterial.organism_id ||
       accepted.resource_root !== continuityFileMaterial.resource_root ||
@@ -749,6 +916,11 @@ byId("continuity-accept").addEventListener("click", async () => {
       !state.signing_authority || state.organism_id !== accepted.organism_id ||
       state.head_hash !== accepted.head_hash || state.sequence !== accepted.sequence
     ) throw new Error("FILE_CONTINUITY_HANDOFF: public evidence mismatch");
+    if (fileCustody) {
+      fileMode = "saved";
+      savedFilePresent = true;
+      armFileExpiry();
+    }
     continuityFileAccepted = accepted;
     continuityFileProgress.handoff = true;
     continuityProgress.handoff = true;
@@ -756,7 +928,10 @@ byId("continuity-accept").addEventListener("click", async () => {
     renderContinuity(t("continuityHandoffAccepted"), "accept");
     continuityPublication.enqueue(bytes);
   } catch (error) {
-    renderContinuityFailure(error);
+    if (fileCustody) {
+      fileReadOnly("continuityFileReadOnly");
+      await checkSavedFile();
+    } else renderContinuityFailure(error);
   } finally {
     continuityActionPending = false;
     renderContinuity();
@@ -781,24 +956,26 @@ byId("continuity-continue").addEventListener("click", async () => {
   continuityActionPending = true;
   renderContinuity();
   try {
-    const corruptCopies = [...continuityFileAccepted.copies];
-    const corrupt = decodeBase64Url(corruptCopies[0]);
-    corrupt[Math.min(11, corrupt.byteLength - 1)] ^= 1;
-    corruptCopies[0] = encodeBase64Url(corrupt);
-    const recovered = productContinuity.recover(
-      corruptCopies,
-      continuityFileAccepted.head_hash,
-      continuityFileAccepted.organism_id
-    );
-    if (
-      recovered.valid_copies !== 2 || recovered.rejected_copies.length !== 1 ||
-      recovered.resource_root !== continuityFileMaterial.resource_root
-    ) throw new Error("FILE_CONTINUITY_QUORUM: corrupt-copy falsification failed");
-    const continued = await productContinuity.continue(
-      recovered.capsule,
-      recovered.head_hash,
-      recovered.resource
-    );
+    let recovered = continuityFileRecovered;
+    if (fileMode !== "restored") {
+      const corruptCopies = [...continuityFileAccepted.copies];
+      const corrupt = decodeBase64Url(corruptCopies[0]);
+      corrupt[Math.min(11, corrupt.byteLength - 1)] ^= 1;
+      corruptCopies[0] = encodeBase64Url(corrupt);
+      recovered = (fileCustody ?? productContinuity).recover(
+        corruptCopies, continuityFileAccepted.head_hash, continuityFileAccepted.organism_id
+      );
+      if (recovered.valid_copies !== 2 || recovered.rejected_copies.length !== 1) {
+        throw new Error("FILE_CONTINUITY_QUORUM: corrupt-copy falsification failed");
+      }
+    }
+    if (recovered.resource_root !== continuityFileMaterial.resource_root ||
+        recovered.head_hash !== continuityFileAccepted.head_hash) {
+      throw new Error("FILE_CONTINUITY_QUORUM: recovery mismatch");
+    }
+    const continued = fileCustody
+      ? await fileCustody.advance(continuityFileMaterial, recovered)
+      : await productContinuity.continue(recovered.capsule, recovered.head_hash, recovered.resource);
     if (
       continued.sequence !== "3" ||
       continued.organism_id !== continuityFileMaterial.organism_id ||
@@ -817,19 +994,11 @@ byId("continuity-continue").addEventListener("click", async () => {
     continuityFileProgress.continued = true;
     continuityProgress.continue = true;
     continuityPublication.enqueue(bytes);
-    const recoveredBytes = decodeBase64Url(recovered.resource);
-    if (continuityFileDownloadUrl) URL.revokeObjectURL(continuityFileDownloadUrl);
-    continuityFileDownloadUrl = URL.createObjectURL(new Blob(
-      [recoveredBytes],
-      { type: continuityFileMaterial.media_type }
-    ));
-    const download = byId("continuity-download");
-    download.href = continuityFileDownloadUrl;
-    download.download = continuityFileMaterial.file_name;
-    download.hidden = false;
+    showFileDownload(recovered);
     renderContinuity(t("continuityContinued"), "accept");
   } catch (error) {
-    renderContinuityFailure(error);
+    if (fileCustody) fileReadOnly("continuityFileReadOnly");
+    else renderContinuityFailure(error);
   } finally {
     continuityActionPending = false;
     renderContinuity();
@@ -848,6 +1017,8 @@ renderContinuity(
     : t("continuityReady"),
   continuityJoinMode && !/^[A-Za-z0-9_-]{22}$/.test(continuityRoomId ?? "") ? "reject" : "neutral"
 );
+
+void checkSavedFile();
 
 function loadTurnstile() {
   if (globalThis.turnstile?.render) return Promise.resolve(globalThis.turnstile);
@@ -1506,6 +1677,7 @@ globalThis.addEventListener("pagehide", () => {
   durableParticipant.close();
   continuityUnsubscribe?.();
   continuityPublication?.close();
+  fileCustody?.close();
   continuityTransport?.close();
   p2pPlacement.destroy();
   productContinuity.terminate();
@@ -1530,6 +1702,7 @@ globalThis.__MORTALOS_LAB__ = Object.freeze({
           file_name: continuityFileMaterial?.file_name ?? continuityFile?.name ?? null,
           lineage: activeContinuityFileLineage(),
           private_material_exposed: false,
+          valid_copies: continuityFileRecovered?.valid_copies ?? null,
           progress: { ...continuityFileProgress },
           resource_root: continuityFileMaterial?.resource_root ?? null,
           resource_size: continuityFileMaterial?.resource_size ?? continuityFile?.size ?? 0,
@@ -1539,6 +1712,7 @@ globalThis.__MORTALOS_LAB__ = Object.freeze({
         presence: [...continuityPresence],
         publication: continuityPublication?.snapshot ?? null,
         progress: { ...continuityProgress },
+        retention: fileMode,
         role: continuityRole
       },
       durable: durableParticipant.publicState,

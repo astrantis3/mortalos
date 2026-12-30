@@ -73,6 +73,14 @@
           </article>
 
           <div class="continuity-actions">
+            <div id="continuity-save-option" hidden>
+              <label class="consent-row"><input id="continuity-save" type="checkbox" autocomplete="off">
+                <span>Save B on this device for restart. Store file copies, a non-extractable key and pending records in this profile. Signing expires in 24 hours.</span>
+              </label>
+            </div>
+            <small id="continuity-retention" hidden></small>
+            <button id="continuity-restore" class="button primary" type="button" hidden>Restore saved B</button>
+            <button id="continuity-forget" class="button danger" type="button" hidden>Delete saved B</button>
             <button id="continuity-create" class="button primary" type="button">Create in Browser A</button>
             <button id="continuity-join" class="button primary" type="button" hidden>Join in Browser B</button>
             <button id="continuity-approve" class="button" type="button" disabled>Approve A → B handoff</button>

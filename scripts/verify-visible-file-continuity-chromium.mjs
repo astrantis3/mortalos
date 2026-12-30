@@ -5,6 +5,7 @@ import { canonicalBytes, createLineage } from "../src/index.mjs";
 import { decodeRelayFrame, decodeRelayMessageBytes } from "../src/transport/protocol.mjs";
 import { buildLab } from "./build-lab.mjs";
 import { startLabServer } from "./serve-lab.mjs";
+import { verifyRestart } from "./verify-file-restart.mjs";
 
 await buildLab();
 const server = await startLabServer();
@@ -242,6 +243,7 @@ try {
   for (const cut of ["online", "before-accept", "before-presence", "after-presence"]) {
     await runJourney(cut);
   }
+  await verifyRestart(server, source, verifyPublishedLineage);
   console.log("MortalOS visible real-file continuity: PASS");
   console.log("- Ordered byte-identical retry after relay failure and lost acknowledgement, no new signatures or duplicate records");
 } finally {

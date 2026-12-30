@@ -1,4 +1,21 @@
 export const messages = Object.freeze({
+  continuityExisting: "저장된 B가 있습니다. 다른 인계를 저장하려면 기존 B를 먼저 복원하거나 삭제하세요.",
+  continuityFileBusy: "다른 탭에서 저장된 B를 사용 중입니다. 해당 탭을 닫고 다시 시도하세요.",
+  continuityFileExpired: "저장한 권한이 만료돼 B가 읽기 전용으로 전환되었습니다.",
+  continuityFileReadOnly: "저장 또는 검증을 완료하지 못해 B의 서명을 중단했습니다.",
+  continuityFileRemoved: "이 프로필에서 B의 키, 파일 사본과 전송 대기 기록을 삭제했습니다.",
+  continuityForgetConfirm: "이 브라우저에 저장한 B의 파일, 서명 키와 전송 대기 기록을 삭제할까요? 삭제 후에는 되돌릴 수 없습니다.",
+  continuityForgetFailed: "저장 자료를 삭제하지 못했습니다. 페이지를 다시 열고 시도하세요.",
+  continuityLocalB: "B 로컬 복원 완료",
+  continuityReadOnly: "읽기 전용",
+  continuitySavedRetrying: "로컬에 저장했습니다. 이 탭이나 복원한 B에서 중계 서버로 자동 재전송합니다.",
+  continuitySavedSending: "이 프로필에 저장했습니다. 서명된 기록을 중계 서버에 보내는 중입니다.",
+  continuityRelayIdle: "전송 대기 없음",
+  continuityRestored: "B의 저장 이력을 검증하고 이 브라우저에서 파일을 복구했습니다.",
+  continuityRestoring: "B의 키와 서명된 사본을 검증하는 중입니다.",
+  continuitySaved: "이 프로필에 저장했습니다. 참여 후 24시간 안에 이 Lab을 다시 열고 ‘저장된 B 복원’을 선택하세요.",
+  continuitySession: "저장하지 않고 B를 닫거나 새로고침하면 보관 권한과 전송 대기 기록이 사라집니다.",
+  continuityVerifiedCopies: "검증 완료 · 3개 중 {count}개",
   antiAbuseComplete: "악용 방지 확인이 끝났습니다. 비용 상한이 적용된 GPT 요청 1회를 실행할 수 있습니다.",
   antiAbuseExpired: "악용 방지 확인이 만료되었습니다. 다시 확인하거나 오프라인 공격을 사용하세요.",
   antiAbuseFailed: "악용 방지 확인에 실패했습니다. 오프라인 공격을 사용하세요.",
@@ -101,6 +118,9 @@ export const messages = Object.freeze({
 });
 
 export const staticReplacements = Object.freeze({
+  "Save B on this device for restart. Store file copies, a non-extractable key and pending records in this profile. Signing expires in 24 hours.": "재시작 후 B를 복원할 수 있도록 이 프로필에 파일 사본, 추출할 수 없는 키와 전송 대기 기록을 저장합니다. 서명 권한은 24시간 후 만료됩니다.",
+  "Restore saved B": "저장된 B 복원",
+  "Delete saved B": "저장된 B 삭제",
   "Create one verifiable digital life in Browser A, move custody to Browser B, close A, and continue the same identity with locally verified evidence.": "브라우저 A에서 검증 가능한 디지털 생명 하나를 만들고, 보관권을 브라우저 B로 옮긴 뒤 A를 닫아도 로컬 검증 증거로 동일 identity를 계속합니다.",
   "MortalOS — create once, continue elsewhere": "MortalOS — 한 번 만들고 다른 곳에서 계속",
   "Skip to the 90-second proof": "90초 증명으로 건너뛰기",

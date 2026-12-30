@@ -3,9 +3,9 @@ import { RELAY_RATE_POLICY } from "../src/transport/relay-policy.mjs";
 
 // One B page produces at most two public records: acceptance, then continuation.
 // This queue has no signing capability and never stores a file-bearing Capsule.
-export function createContinuityPublication(transport, onChange) {
+export function createContinuityPublication(transport, onChange, { acknowledge, synced = false } = {}) {
   const pending = [];
-  let state = "idle";
+  let state = synced ? "synced" : "idle";
   let request = null;
   let retry = null;
   let closed = false;
@@ -23,6 +23,8 @@ export function createContinuityPublication(transport, onChange) {
       if (decodeRelayFrame(response.frame).message_id !== id) {
         throw new Error("Unexpected relay acknowledgement");
       }
+      if (acknowledge) await acknowledge(id);
+      if (closed) return;
     } catch {
       if (closed) return;
       // The server might already have stored this message. Retry the exact
