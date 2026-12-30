@@ -51,6 +51,10 @@ node scripts/verify-r2-campaign.mjs deployment DIR PLAN_ID
    `createContinuity` nonce. It binds the genesis signature to the first
    16 bytes of SHA-256 over canonical `{ format: "mortalos-r2-slot/1",
    plan_id, profile, attempt }`. Use fresh A and B authorities per attempt.
+   The aggregator rejects recurring keys across all replayed successes,
+   including when the roles change. Failure rows do not prove key usage.
+   The separate SDK handoff request accepts the default random nonce or
+   a custom string starting with `join:` of at most 96 characters total.
 2. Sample `await transport.selectedRoute()` on **both** open DataChannels.
    Save only its five fields. A selected relay takes precedence, then
    reflexive candidates (including prflx), then host. A selected pair
@@ -64,7 +68,8 @@ node scripts/verify-r2-campaign.mjs deployment DIR PLAN_ID
    the input. The collector derives them. Use strict UTC millisecond timestamps.
    A failure retains the actual connections (possibly none), an allowlisted
    failure code, `created` as a summary or null, and `product_result: null`.
-   Omit the evidence argument on failure. Retain diagnostic artifacts privately.
+   Use null if the created identity was reused or the resource does not match
+   the plan. Omit the evidence argument on failure. Keep diagnostics private.
 
 ```js
 // Use SDK results, never a private key or a caller-supplied duplicate count.

@@ -464,13 +464,16 @@ function matchPlan(plan, observation, evidenceBytes) {
   if (created && !same(fileOf(created), plan.resource)) fail("planned resource mismatch");
   if (observation.outcome === "fail") {
     if (evidenceBytes !== undefined) fail("unexpected success evidence");
-    return;
+    return [];
   }
   const elapsed = callFunction(dateParseIntrinsic, dateConstructor, [observation.completed_at]) -
     callFunction(dateParseIntrinsic, dateConstructor, [observation.started_at]);
   if (elapsed > plan.timeout_ms) fail("attempt exceeds timeout");
-  const proof = replayReachabilityEvidence(evidenceBytes, slotNonce(plan_id, profile, attempt));
+  const { authority_ids, ...proof } = replayReachabilityEvidence(
+    evidenceBytes, slotNonce(plan_id, profile, attempt)
+  );
   if (!same(proof, { created, product_result })) fail("signed evidence mismatch");
+  return authority_ids;
 }
 
 export function verifyWebRtcReachabilityObservationAgainstPlan(planBytes, observationBytes, evidenceBytes) {
@@ -484,16 +487,21 @@ export function createWebRtcReachabilityCampaign(planBytes) {
   const { plan } = verifyWebRtcReachabilityPlanBytes(planBytes);
   const slots = createMap();
   const organisms = createSet();
+  const authorities = createSet();
   function record(observationBytes, evidenceBytes) {
     const { observation } = verifyWebRtcReachabilityObservationBytes(observationBytes);
     const key = observation.profile + "/" + observation.attempt;
     if (mapHas(slots, key)) fail("duplicate attempt");
-    matchPlan(plan, observation, evidenceBytes);
+    const ids = matchPlan(plan, observation, evidenceBytes);
+    for (let i = 0; i < ids.length; i++) {
+      if (setHas(authorities, ids[i])) fail("reused authority across attempts");
+    }
     if (observation.created) {
       const id = observation.created.organism_id;
       if (setHas(organisms, id)) fail("reused organism");
       setAdd(organisms, id);
     }
+    for (let i = 0; i < ids.length; i++) setAdd(authorities, ids[i]);
     mapSet(slots, key, observation);
     return observation.observation_id;
   }

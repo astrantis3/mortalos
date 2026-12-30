@@ -75,7 +75,8 @@ function checkHandoff(created, accepted, successor, expectedNonce) {
     accepted.head.acceptances.length === 1 && accepted.head.acceptances[0].key_id === b &&
     handoff.format === "mortalos-custody-handoff/1" &&
     objectKeys(handoff).length === 4 && handoff.from_key_id === a && handoff.to_key_id === b &&
-    /^join:[A-Za-z0-9_-]{21}[AQgw]$/u.test(handoff.request_nonce) &&
+    typeof handoff.request_nonce === "string" && handoff.request_nonce.length <= 96 &&
+    handoff.request_nonce.startsWith("join:") &&
     successor.head.body.event.kind === "state-transition" && successor.owner === b &&
     successor.head.approvals.length === 1 && successor.head.approvals[0].key_id === b,
     "expected A creation, A to B handoff and B transition"
@@ -177,6 +178,7 @@ export function replayReachabilityEvidence(source, expectedNonce) {
   verifyProviders(effects.successor, successor);
   replayRecovery(verifyProviders(effects.accepted, accepted), accepted);
   return freeze({
+    authority_ids: freeze([created.owner, accepted.owner]),
     created: created.summary,
     product_result: freeze({
       accepted: accepted.summary,

@@ -77,14 +77,16 @@ function failure(campaign, i = 0, attempt = 1) {
 }
 
 // Real signed SDK artifacts. Only the path metadata in these Node tests is synthetic.
-async function exercise(campaign, i = 0, attempt = 1, resourceBytes = file) {
-  const a = await createContinuityAuthority();
-  const b = await createContinuityAuthority();
+async function exercise(campaign, i = 0, attempt = 1, resourceBytes = file, options = {}) {
+  const a = options.origin ?? await createContinuityAuthority();
+  const b = options.recipient ?? await createContinuityAuthority();
   try {
     const nonce = webRtcReachabilityNonce(campaign.bytes, profiles[i], attempt);
     const created = await createContinuity({ authority: a, nonce, resourceBytes });
     const capsuleBytes = created.capsule_bytes;
-    const request = await handoffContinuity({ authority: b, capsuleBytes, phase: "request" });
+    const request = await handoffContinuity({
+      authority: b, capsuleBytes, phase: "request", nonce: options.requestNonce
+    });
     const proposal = await handoffContinuity({ authority: a, capsuleBytes, phase: "propose", request });
     const accepted = await handoffContinuity({ authority: b, capsuleBytes, phase: "accept", proposal });
     a.destroy();
@@ -105,9 +107,25 @@ async function exercise(campaign, i = 0, attempt = 1, resourceBytes = file) {
     return { ...result, proof, evidence };
   } finally {
     a.destroy();
-    b.destroy();
+    if (!options.recipient) b.destroy();
   }
 }
+
+test("custom SDK handoff nonce is valid but a prior B cannot sign as the next A", async () => {
+  const shared = await createContinuityAuthority();
+  const ledger = createWebRtcReachabilityCampaign(plan.bytes);
+  try {
+    const first = await exercise(plan, 0, 1, file, { recipient: shared, requestNonce: "join:pilot" });
+    ledger.record(first.bytes, first.evidence);
+    const second = await exercise(plan, 1, 1, file, { origin: shared });
+    assert.notEqual(first.observation.created.organism_id, second.observation.created.organism_id);
+    assert.throws(() => ledger.record(second.bytes, second.evidence), /reused authority/u);
+    const fresh = await exercise(plan, 1, 1);
+    ledger.record(fresh.bytes, fresh.evidence);
+  } finally {
+    shared.destroy();
+  }
+});
 
 test("SDK handoff and recovery bind 1 -> 2 -> 2 -> 3 to one fresh plan slot", async () => {
   const { observation, bytes, evidence } = await exercise(plan);

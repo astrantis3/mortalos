@@ -4362,3 +4362,12 @@ result, and reproducible verification.
   and a nonzero exit. The SDK matrix used simulated route metadata.
 - Hand off to `reviewer-merge-gate` for a fresh review. Compare the deployed
   build after merge. No live NAT, TURN, independent-provider or S7 claim.
+
+## 2026-12-30 KST — PR #72 review corrections
+
+- The reviewer reproduced rejection of a valid custom SDK join nonce and
+  acceptance of two distinct histories with a shared B. Match SDK token
+  validation and enforce fresh A/B key IDs across successful attempts,
+  including a role change. Keep key IDs out of the public observation.
+- Focused SDK tests (3), security boundaries (26) and links passed. Require
+  a new exact-head review and CI before merge.
