@@ -39,8 +39,7 @@ function materialized(result) {
   });
 }
 
-export function installProductContinuityHarness() {
-  let authority = null;
+export function createProductContinuity(authority = null) {
   const api = {
     scenario: Object.freeze({
       format: CONTINUITY_SCENARIO_FORMAT,
@@ -158,6 +157,11 @@ export function installProductContinuityHarness() {
       return Object.freeze({ status: "authority-destroyed" });
     }
   };
-  globalThis.__MORTALOS_PRODUCT_CONTINUITY__ = Object.freeze(api);
+  return Object.freeze(api);
+}
+
+export function installProductContinuityHarness() {
+  // Saved B instances use a private adapter. The global demo stays ephemeral.
+  globalThis.__MORTALOS_PRODUCT_CONTINUITY__ = createProductContinuity();
   return globalThis.__MORTALOS_PRODUCT_CONTINUITY__;
 }

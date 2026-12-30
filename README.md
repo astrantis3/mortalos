@@ -25,7 +25,7 @@ such as a text file containing `hello`. Two tabs in one profile share storage.
 Use non-sensitive data and keep the join link private.
 
 1. **A** · Open the [Lab](https://mortal-os.com/), select the file and click **Create in Browser A**.
-2. **B** · Open A’s copied join link or scan its QR code in the second profile. Click **Join in Browser B**.
+2. **B** · Open A’s copied join link or scan its QR code in the second profile. For restart recovery, check **Save B on this device for restart** before clicking **Join in Browser B**.
 3. **A → B** · In A, click **Approve A → B handoff**. Switch to B, click **Accept custody in B** and wait for sequence **2**.
 4. **A** · Once A shows the handoff is complete, click **Remove Browser A authority**, then close A.
 5. **B** · Click **Continue in Browser B**, then **Download recovered bytes**. Compare the download with the original.
@@ -41,8 +41,26 @@ signed proposal. Without that proposal, B cannot complete the handoff.
 **If the relay goes offline** — Once B has the file and A’s signed proposal, B can
 accept custody locally. At sequence 2, B can continue without waiting for A’s
 presence to change. Sequence 3 and the download are available even while publication is
-pending. Keep B's tab open. It retries the same signed public records in order.
-Closing or reloading the tab loses this demo's local state and unsent records.
+pending. B retries the same signed public records in order. By default, closing
+or reloading B loses local custody and unsent records.
+
+### Restart B without A or the relay
+
+If you opted in before joining, wait until B shows **2** and confirms the save.
+Close both browsers. Within **24 hours of joining**, reopen the Lab at the same
+origin in B’s original browser profile and select **Restore saved B**. The Lab
+page itself must load. No join link, live A or relay response is needed. Download
+the recovered file and continue to **3**. Restoring again at **3** lets you
+download the same bytes and retry outstanding deliveries without advancing twice.
+
+The profile holds one saved handoff in IndexedDB. It includes a non-extractable
+key, signing history, three signed copies containing the file and pending public
+records. Keep only one B tab active. A missing key, expiry, interrupted signing
+batch or fewer than two verified copies disables signing. **Delete saved B**
+removes this local record including outstanding deliveries. On expiry the Lab
+removes the signing key when it next checks, pauses delivery and keeps verified
+files available for read-only download. Site data loss, profile rollback
+and compromised same-origin scripts remain outside this experiment.
 
 ## What the experiment shows
 

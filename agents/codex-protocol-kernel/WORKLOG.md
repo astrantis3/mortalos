@@ -4309,3 +4309,36 @@ result, and reproducible verification.
   and a read-only early-exit case. Transport, relay contracts, Worker runtime,
   custody, Capsule, continuity, i18n and security boundary checks passed.
   Hand off the PR to `reviewer-merge-gate` for independent review.
+
+## 2026-12-30 KST — Restore B after a profile restart
+
+- Base `807147552257fe2a10945a8e8623a4e795165f2e` includes PR #70.
+  B can opt in before joining. One profile holds one saved handoff for a
+  24-hour signing window. The default journey stays ephemeral.
+- Reserve a signing batch before issuing signatures. A strict IndexedDB
+  transaction stores the non-extractable key, journal, current signed copies,
+  sealed metadata and public delivery progress before displaying success.
+  Verify local key possession, quorum, Capsule and history after restart.
+- Local Chromium passed at 6,016 and 131,072 bytes with A closed and the
+  relay blocked. B cold-started at sequences 2 and 3, downloaded exact bytes,
+  retained the head and retried only outstanding records. Fresh Node verified
+  the copies without a relay or key. A separate one-byte smoke check covered
+  immediate continuation and reload with and without storage consent.
+- Confirmed one damaged copy recovers, insufficient quorum fails, and an
+  aborted final write stays read-only after restart. Also exercised wrong key,
+  invalid journal, altered head or outbox, expiry, second tab and deletion.
+  Requires the Lab page and original profile. No independent backup, hostile
+  same-origin protection or profile rollback resistance is claimed.
+- Hand off the saved-file PR to `reviewer-merge-gate` for independent review.
+
+## 2026-12-30 KST — Address PR #71 independent review
+
+- The first review reproduced failed recovery with one missing or malformed
+  base64 copy, and removal of the whole saved record on expiry. Normalize
+  individual invalid slots to rejected bytes without changing signed quorum.
+  Expire the signing key only, keep the queue paused and offer verified
+  read-only downloads. Serialize A creation with B restoration.
+- Chromium passed missing, malformed, duplicate and insufficient copy cases.
+  After expiry the test confirmed no stored key, two pending deliveries,
+  read-only download and no authority on a second restart with clock reset.
+  Request a new review on the updated head after exact-head checks.
