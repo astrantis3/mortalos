@@ -5,6 +5,38 @@ not active locks.
 
 ## Active intent
 
+### Bind R2 reachability to real SDK histories
+
+- Branch: `agent/codex-protocol-kernel--r2-sdk-contract`
+- Base: `a7ccc999dc29b5ce30bc8b4ad18e437266deb48b` (origin/main after #71)
+- Reconcile the measurement proposal in #66 with the current SDK, keep the
+  installed dependency graph and bind each trial to its own signed genesis.
+  Verify the closed plan and observation formats, signed continuity, provider
+  receipts, failure retention, full campaign coverage and selected ICE classes.
+- Shared paths:
+  - `docs/R2_REACHABILITY.md`
+  - `docs/README.md`
+  - `lab/transport/webrtc-peer.mjs`
+  - `lab/transport/webrtc-reachability.mjs`
+  - `lab/transport/webrtc-replay.mjs`
+  - `package.json`
+  - `schemas/r2-reachability-observation.schema.json`
+  - `schemas/r2-reachability-plan.schema.json`
+  - `scripts/verify-p2p-placement-chromium.mjs`
+  - `scripts/verify-r2-campaign.mjs`
+  - `scripts/verify-security-boundaries.mjs`
+  - `scripts/verify-webrtc-reachability-chromium.mjs`
+  - `security/async-entrypoints.json`
+  - `test/ci-verification.test.mjs`
+  - `test/webrtc-reachability.test.mjs`
+  - `test/webrtc-transport-browser-entry.mjs`
+  - `test/webrtc-transport.test.mjs`
+- Run SDK and Chromium fixtures, CI inventory, governance, static gates,
+  build and dependency audit. No live network pilot or promotion. Hand off
+  the new head to reviewer-merge-gate.
+
+## Previous intent
+
 ### Restore verified file custody after restarting browser B
 
 - Branch: `agent/codex-protocol-kernel--saved-file-restart`
@@ -21,8 +53,6 @@ not active locks.
 - Verify cold Chromium restarts, exact downloads, independent Node replay,
   offline and online behavior, negative cases, UI, storage, relay and CI.
   Hand off to reviewer-merge-gate. No change to the wire protocol or to #66.
-
-## Previous intent
 
 ### Continue locally after a verified file handoff
 

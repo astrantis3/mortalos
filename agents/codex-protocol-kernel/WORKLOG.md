@@ -4342,3 +4342,32 @@ result, and reproducible verification.
   After expiry the test confirmed no stored key, two pending deliveries,
   read-only download and no authority on a second restart with clock reset.
   Request a new review on the updated head after exact-head checks.
+
+## 2026-12-30 KST — R2 plan, SDK replay and complete campaign checks
+
+- Started at `a7ccc999dc29b5ce30bc8b4ad18e437266deb48b` after #71. Adapted
+  the selected-route probe and tests from #66 at `53bfccd`. Require the
+  selected pair to have succeeded and the channel to remain open. Kept the
+  current lockfile, roadmap and review requirements.
+- Bind each of 80 slots to a fresh signed genesis using the plan ID, profile
+  and attempt. Separate the raw file digest from the protocol resource root.
+  Replay signed 1 → 2 → 2 → 3 checkpoints and nine logical copy/receipt pairs.
+  Keep file-bearing evidence private and preserve failed observations.
+- Verified the R2 suite (30 Node tests and actual Chromium host/host),
+  the placement/repair Chromium gate, CI inventory and governance (36),
+  security boundaries (26), release candidate, Continuity and Capsule (23),
+  Lab build, ruleset, profile, license, spec, links and dependency audit.
+  The command-line smoke test rejected 79 slots, duplicate recording and
+  deployment mismatch. With 80 synthetic failures it returned all 80 codes
+  and a nonzero exit. The SDK matrix used simulated route metadata.
+- Hand off to `reviewer-merge-gate` for a fresh review. Compare the deployed
+  build after merge. No live NAT, TURN, independent-provider or S7 claim.
+
+## 2026-12-30 KST — PR #72 review corrections
+
+- The reviewer reproduced rejection of a valid custom SDK join nonce and
+  acceptance of two distinct histories with a shared B. Match SDK token
+  validation and enforce fresh A/B key IDs across successful attempts,
+  including a role change. Keep key IDs out of the public observation.
+- Focused SDK tests (3), security boundaries (26) and links passed. Require
+  a new exact-head review and CI before merge.

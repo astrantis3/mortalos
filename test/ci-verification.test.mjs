@@ -68,8 +68,11 @@ test("full matrix exactly covers npm test, all serialized placement files and br
   const [node, ...browsers] = scripts["test:p2p-placement"].split(" && ");
   const prefix = "node --test --test-concurrency=1 ";
   const files = node.slice(prefix.length).split(" ");
-  assert.equal(files.length, 20);
-  assert.equal(browsers.length, 3);
+  assert.equal(files.length, 21);
+  assert.equal(browsers.length, 4);
+  assert(full.placement.some(args => args.includes("test/webrtc-reachability.test.mjs")));
+  assert(full.differential.some(args =>
+    args.join(" ") === "node scripts/verify-webrtc-reachability-chromium.mjs"));
   assert.deepEqual(tasks.filter(c => c.startsWith(prefix)).flatMap(c => c.slice(prefix.length).split(" ")).sort(), files.sort());
   assert.deepEqual(tasks.filter(c => !c.startsWith(prefix)).sort(),
     [...commands.filter(c => c !== "npm run test:p2p-placement"), ...browsers].sort());

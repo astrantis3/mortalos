@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MortalOS R2 non-authoritative observation v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "claim_scope",
+    "non_authority",
+    "plan_id",
+    "observation_id",
+    "profile",
+    "attempt",
+    "expected_path_classes",
+    "started_at",
+    "completed_at",
+    "connections",
+    "outcome",
+    "failure_code",
+    "created",
+    "product_result"
+  ],
+  "properties": {
+    "format": { "const": "mortalos-webrtc-reachability-observation/2" },
+    "claim_scope": { "const": "single-operator-reachability" },
+    "non_authority": { "const": true },
+    "plan_id": { "$ref": "#/$defs/digest" },
+    "observation_id": { "$ref": "#/$defs/digest" },
+    "profile": {
+      "enum": [
+        "lan-direct",
+        "nat-stun",
+        "forced-turn",
+        "reconnect-fallback"
+      ]
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20
+    },
+    "expected_path_classes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/routeClass" },
+      "minItems": 1,
+      "maxItems": 2
+    },
+    "started_at": { "$ref": "#/$defs/instant" },
+    "completed_at": { "$ref": "#/$defs/instant" },
+    "connections": {
+      "type": "array",
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/connection" }
+    },
+    "outcome": {
+      "enum": [
+        "pass",
+        "fail"
+      ]
+    },
+    "failure_code": {
+      "enum": [
+        null,
+        "WEBRTC_CONNECTION_CLOSED",
+        "WEBRTC_ICE_TIMEOUT",
+        "WEBRTC_OPEN_TIMEOUT",
+        "WEBRTC_ROUTE_AMBIGUOUS",
+        "WEBRTC_ROUTE_LIMIT",
+        "WEBRTC_ROUTE_UNAVAILABLE",
+        "R2_BELOW_QUORUM_ACCEPTED",
+        "R2_CORRUPT_COPY_ACCEPTED",
+        "R2_DUPLICATE_EFFECT",
+        "R2_INTERNAL_ERROR",
+        "R2_ATTEMPT_TIMEOUT",
+        "R2_LINEAGE_MISMATCH",
+        "R2_RESOURCE_MISMATCH",
+        "R2_UNEXPECTED_PATH_CLASS"
+      ]
+    },
+    "created": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/checkpoint",
+          "type": "object",
+          "properties": {
+            "sequence": { "const": "1" }
+          }
+        },
+        { "const": null }
+      ]
+    },
+    "product_result": {
+      "anyOf": [
+        { "$ref": "#/$defs/result" },
+        { "const": null }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "profile": { "const": "lan-direct" },
+        "expected_path_classes": {
+          "type": "array",
+          "prefixItems": [
+            { "const": "host" }
+          ],
+          "minItems": 1,
+          "maxItems": 1,
+          "items": false
+        },
+        "connections": {
+          "type": "array",
+          "maxItems": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": { "const": "pass" }
+        }
+      },
+      "then": {
+        "properties": {
+          "connections": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "profile": { "const": "nat-stun" },
+        "expected_path_classes": {
+          "type": "array",
+          "prefixItems": [
+            { "const": "srflx" }
+          ],
+          "minItems": 1,
+          "maxItems": 1,
+          "items": false
+        },
+        "connections": {
+          "type": "array",
+          "maxItems": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": { "const": "pass" }
+        }
+      },
+      "then": {
+        "properties": {
+          "connections": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "profile": { "const": "forced-turn" },
+        "expected_path_classes": {
+          "type": "array",
+          "prefixItems": [
+            { "const": "relay" }
+          ],
+          "minItems": 1,
+          "maxItems": 1,
+          "items": false
+        },
+        "connections": {
+          "type": "array",
+          "maxItems": 1
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": { "const": "pass" }
+        }
+      },
+      "then": {
+        "properties": {
+          "connections": {
+            "type": "array",
+            "minItems": 1
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "profile": { "const": "reconnect-fallback" },
+        "expected_path_classes": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "enum": [
+                "host",
+                "srflx"
+              ]
+            },
+            { "const": "relay" }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "items": false
+        },
+        "connections": {
+          "type": "array",
+          "maxItems": 2
+        }
+      },
+      "if": {
+        "properties": {
+          "outcome": { "const": "pass" }
+        }
+      },
+      "then": {
+        "properties": {
+          "connections": {
+            "type": "array",
+            "minItems": 2
+          }
+        }
+      }
+    }
+  ],
+  "if": {
+    "properties": {
+      "outcome": { "const": "pass" }
+    }
+  },
+  "then": {
+    "properties": {
+      "created": { "type": "object" },
+      "product_result": { "type": "object" },
+      "failure_code": { "const": null }
+    }
+  },
+  "else": {
+    "properties": {
+      "product_result": { "const": null },
+      "failure_code": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+    },
+    "instant": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "routeClass": {
+      "enum": [
+        "host",
+        "srflx",
+        "relay"
+      ]
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "non_authority",
+        "local_route_class",
+        "remote_route_class",
+        "path_class"
+      ],
+      "properties": {
+        "format": { "const": "mortalos-webrtc-selected-route/1" },
+        "non_authority": { "const": true },
+        "local_route_class": { "$ref": "#/$defs/routeClass" },
+        "remote_route_class": { "$ref": "#/$defs/routeClass" },
+        "path_class": { "$ref": "#/$defs/routeClass" }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sequence",
+        "offerer_route",
+        "answerer_route"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        },
+        "offerer_route": { "$ref": "#/$defs/route" },
+        "answerer_route": { "$ref": "#/$defs/route" }
+      }
+    },
+    "checkpoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "organism_id",
+        "sequence",
+        "head_hash",
+        "parent_hash",
+        "state_root",
+        "capsule_id",
+        "resource_bytes",
+        "resource_digest",
+        "resource_root"
+      ],
+      "properties": {
+        "organism_id": {
+          "type": "string",
+          "pattern": "^mortalos:[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+        },
+        "sequence": {
+          "enum": [
+            "1",
+            "2",
+            "3"
+          ]
+        },
+        "head_hash": { "$ref": "#/$defs/digest" },
+        "parent_hash": { "$ref": "#/$defs/digest" },
+        "state_root": { "$ref": "#/$defs/digest" },
+        "capsule_id": { "$ref": "#/$defs/digest" },
+        "resource_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 131072
+        },
+        "resource_digest": { "$ref": "#/$defs/digest" },
+        "resource_root": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "accepted",
+        "recovered",
+        "successor",
+        "evidence_digest",
+        "source_retired_before_recovery",
+        "below_quorum_failed_closed",
+        "corrupt_copy_rejected",
+        "provider_duplicate_effects",
+        "continuity_duplicate_effects"
+      ],
+      "properties": {
+        "accepted": {
+          "$ref": "#/$defs/checkpoint",
+          "type": "object",
+          "properties": {
+            "sequence": { "const": "2" }
+          }
+        },
+        "recovered": {
+          "$ref": "#/$defs/checkpoint",
+          "type": "object",
+          "properties": {
+            "sequence": { "const": "2" }
+          }
+        },
+        "successor": {
+          "$ref": "#/$defs/checkpoint",
+          "type": "object",
+          "properties": {
+            "sequence": { "const": "3" }
+          }
+        },
+        "evidence_digest": { "$ref": "#/$defs/digest" },
+        "source_retired_before_recovery": { "const": true },
+        "below_quorum_failed_closed": { "const": true },
+        "corrupt_copy_rejected": { "const": true },
+        "provider_duplicate_effects": { "const": 0 },
+        "continuity_duplicate_effects": { "const": 0 }
+      }
+    }
+  }
+}

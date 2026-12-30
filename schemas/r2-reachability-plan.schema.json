@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MortalOS R2 preregistered reachability plan v2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "claim_scope",
+    "non_authority",
+    "plan_id",
+    "campaign_nonce",
+    "timeout_ms",
+    "ice_policy_digest",
+    "deployment",
+    "resource",
+    "profiles"
+  ],
+  "properties": {
+    "format": { "const": "mortalos-webrtc-reachability-plan/2" },
+    "claim_scope": { "const": "single-operator-reachability" },
+    "non_authority": { "const": true },
+    "plan_id": { "$ref": "#/$defs/digest" },
+    "campaign_nonce": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+    },
+    "timeout_ms": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 600000
+    },
+    "ice_policy_digest": { "$ref": "#/$defs/digest" },
+    "deployment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_commit",
+        "source_tree",
+        "asset_digest"
+      ],
+      "properties": {
+        "source_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "source_tree": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "asset_digest": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "resource_bytes",
+        "resource_digest",
+        "resource_root"
+      ],
+      "properties": {
+        "resource_bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 131072
+        },
+        "resource_digest": { "$ref": "#/$defs/digest" },
+        "resource_root": { "$ref": "#/$defs/digest" }
+      }
+    },
+    "profiles": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "attempts",
+            "expected_path_classes"
+          ],
+          "properties": {
+            "profile": { "const": "lan-direct" },
+            "attempts": { "const": 20 },
+            "expected_path_classes": {
+              "type": "array",
+              "prefixItems": [
+                { "const": "host" }
+              ],
+              "minItems": 1,
+              "maxItems": 1,
+              "items": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "attempts",
+            "expected_path_classes"
+          ],
+          "properties": {
+            "profile": { "const": "nat-stun" },
+            "attempts": { "const": 20 },
+            "expected_path_classes": {
+              "type": "array",
+              "prefixItems": [
+                { "const": "srflx" }
+              ],
+              "minItems": 1,
+              "maxItems": 1,
+              "items": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "attempts",
+            "expected_path_classes"
+          ],
+          "properties": {
+            "profile": { "const": "forced-turn" },
+            "attempts": { "const": 20 },
+            "expected_path_classes": {
+              "type": "array",
+              "prefixItems": [
+                { "const": "relay" }
+              ],
+              "minItems": 1,
+              "maxItems": 1,
+              "items": false
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "profile",
+            "attempts",
+            "expected_path_classes"
+          ],
+          "properties": {
+            "profile": { "const": "reconnect-fallback" },
+            "attempts": { "const": 20 },
+            "expected_path_classes": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "enum": [
+                    "host",
+                    "srflx"
+                  ]
+                },
+                { "const": "relay" }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "items": false
+            }
+          }
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 4,
+      "items": false
+    }
+  },
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^sha256:[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+    }
+  }
+}
