@@ -22,6 +22,7 @@ import {
 } from "../src/transport/protocol.mjs";
 import { runReferenceProof } from "./reference-engine.mjs";
 import { installProductContinuityHarness } from "./product-continuity.mjs";
+import { createContinuityPublication } from "./continuity-publication.mjs";
 import { ProductContinuityEvidenceView } from "./product-continuity-evidence-view.mjs";
 import "./p2p-placement.mjs";
 import { scenarioApiUrl } from "./runtime-endpoints.mjs";
@@ -64,11 +65,13 @@ const continuityRole = continuityJoinMode ? "B" : "A";
 const continuityEndpointId = `${continuityRole}-${encodeBase64Url(crypto.getRandomValues(new Uint8Array(8)))}`;
 let continuityParticipant = null;
 let continuityTransport = null;
+let continuityPublication = null;
+let continuityActionPending = false;
+let continuityPresenceUnavailable = false;
 let continuityUnsubscribe = null;
 let continuityPresenceTimer = null;
 let continuityRoomId = continuityRoomParameter;
 let continuityJoinRequest = null;
-let continuityProposal = null;
 let continuityJoinUrl = null;
 let continuityPresence = [];
 const continuityProcessed = new Set();
@@ -275,9 +278,9 @@ function buttonBusy(button, busy, busyText) {
 }
 
 function continuityTimeline() {
-  for (const step of ["create", "join", "handoff", "offline", "continue"]) {
-    const order = ["create", "join", "handoff", "offline", "continue"];
-    const firstPending = order.find((name) => !continuityProgress[name]);
+  const order = ["create", "join", "handoff", "offline", "continue"];
+  const firstPending = continuityProgress.continue ? null : order.find((name) => !continuityProgress[name]);
+  for (const step of order) {
     byId(`continuity-step-${step}`).dataset.state = continuityProgress.stalled && step === "handoff"
       ? "stalled"
       : continuityProgress[step]
@@ -339,6 +342,37 @@ function renderContinuityFailure(error) {
   renderContinuity(t("continuityFailed"), "reject");
 }
 
+function renderPublication() {
+  const state = continuityPublication?.snapshot.state;
+  const info = byId("continuity-publication");
+  info.hidden = !state || state === "idle";
+  if (!info.hidden) {
+    const message = state === "synced" ? t("continuityPublicationSynced")
+      : state === "retrying" ? t("continuityPublicationRetrying")
+        : t("continuityPublicationPending");
+    if (info.textContent !== message) info.textContent = message;
+  }
+  byId("continuity-relay").textContent = !continuityTransport ? t("continuityRelayDisconnected")
+    : continuityPresenceUnavailable || state === "retrying" ? t("continuityRelayUnavailable")
+      : t("continuityRelayConnected");
+}
+
+function canAcceptFile() {
+  return continuityRole === "B" && !continuityActionPending && !continuityProgress.handoff &&
+    Boolean(continuityFileProposal && continuityFileRecovered);
+}
+
+function canContinueFile() {
+  // Presence is only a demonstration of A's absence. B's verified local
+  // acceptance and current signing authority are what permit continuation.
+  if (continuityRole !== "B" || continuityActionPending || continuityProgress.continue ||
+      !continuityFileProgress.handoff || !continuityFileAccepted) return false;
+  const state = continuityParticipant.publicState;
+  return state.signing_authority && state.sequence === "2" &&
+    state.organism_id === continuityFileAccepted.organism_id &&
+    state.head_hash === continuityFileAccepted.head_hash;
+}
+
 function renderContinuity(message = null, stateKind = "neutral") {
   const state = continuityParticipant?.publicState ?? null;
   const fileMaterial = continuityFileMaterial;
@@ -351,7 +385,7 @@ function renderContinuity(message = null, stateKind = "neutral") {
   byId("continuity-custody").textContent = state?.signing_authority
     ? continuityRole === "A" ? t("continuityCustodyA") : t("continuityCustodyB")
     : continuityProgress.handoff ? t("continuityCustodyMoved") : t("continuityCustodyNone");
-  byId("continuity-relay").textContent = continuityTransport ? t("continuityRelayConnected") : t("continuityRelayDisconnected");
+  renderPublication();
   byId("continuity-health").textContent = continuityHealth();
   byId("continuity-full-identity").textContent = state?.organism_id ?? "—";
   byId("continuity-head").textContent = state?.head_hash ?? "—";
@@ -406,9 +440,9 @@ function renderContinuity(message = null, stateKind = "neutral") {
   byId("continuity-create").disabled = Boolean(continuityParticipant) || !continuityFile;
   byId("continuity-join").disabled = Boolean(continuityParticipant) || !/^[A-Za-z0-9_-]{22}$/.test(continuityRoomId ?? "");
   byId("continuity-approve").disabled = continuityRole !== "A" || !continuityJoinRequest || !continuityFileHandoffRequest || continuityProgress.handoff;
-  byId("continuity-accept").disabled = continuityRole !== "B" || !continuityProposal || !continuityFileProposal || continuityProgress.handoff;
+  byId("continuity-accept").disabled = !canAcceptFile();
   const continueButton = byId("continuity-continue");
-  continueButton.disabled = continuityRole !== "B" || !continuityProgress.handoff || !continuityFileProgress.handoff || !continuityProgress.offline || continuityProgress.continue;
+  continueButton.disabled = !canContinueFile();
   continueButton.className = continueButton.disabled ? "button" : "button primary";
   byId("continuity-remove-a").disabled = continuityRole !== "A" || !continuityProgress.handoff || continuityProgress.offline;
   byId("continuity-join-panel").hidden = !continuityJoinUrl;
@@ -451,7 +485,7 @@ async function waitForFileHandoffProposal() {
     600_000
   );
   continuityFileProposal = received.payload;
-  continuityProposal = continuityFileProposal;
+  continuityProgress.stalled = false;
   renderContinuity(t("continuityFileProposalObserved"), "busy");
 }
 
@@ -531,23 +565,31 @@ async function observeContinuityFrame(frame) {
 
 function startContinuitySubscription(startAfter = 0) {
   continuityUnsubscribe?.();
-  continuityUnsubscribe = continuityTransport.subscribe(observeContinuityFrame, { startAfter });
+  const transport = continuityTransport;
+  continuityUnsubscribe = transport.subscribe(observeContinuityFrame, { startAfter });
   if (!continuityPresenceTimer) {
     continuityPresenceTimer = setInterval(async () => {
       try {
-        continuityPresence = await continuityTransport.presence();
-        const originPresent = continuityPresence.some((endpoint) => endpoint.startsWith("A-"));
-        if (continuityRole === "B" && continuityProgress.join && !originPresent) {
-          if (continuityProgress.handoff) {
-            continuityProgress.offline = true;
-            renderContinuity(t("continuityOriginOffline"), "accept");
-          } else if (!continuityProgress.stalled) {
-            continuityProgress.stalled = true;
-            renderContinuity(t("continuityOriginLostBeforeHandoff"), "reject");
-          }
-        }
+        const presence = await transport.presence();
+        if (transport !== continuityTransport) return;
+        continuityPresence = presence;
+        continuityPresenceUnavailable = false;
       } catch {
-        byId("continuity-relay").textContent = t("continuityRelayUnavailable");
+        if (transport !== continuityTransport) return;
+        continuityPresenceUnavailable = true;
+        renderPublication();
+        return;
+      }
+      renderPublication();
+      const originPresent = continuityPresence.some((endpoint) => endpoint.startsWith("A-"));
+      if (continuityRole === "B" && continuityProgress.join && !originPresent) {
+        if (continuityProgress.handoff && !continuityProgress.offline) {
+          continuityProgress.offline = true;
+          renderContinuity(continuityProgress.continue ? null : t("continuityOriginOffline"), "accept");
+        } else if (!continuityProgress.handoff && !continuityFileProposal && !continuityProgress.stalled) {
+          continuityProgress.stalled = true;
+          renderContinuity(t("continuityOriginLostBeforeHandoff"), "reject");
+        }
       }
     }, RELAY_RATE_POLICY.presence_poll_interval_ms);
   }
@@ -654,7 +696,9 @@ byId("continuity-join").addEventListener("click", async () => {
     await p2pPlacement.ready();
     continuityP2pReady = true;
     await recoverTransferredFile();
-    await continuityTransport.touchPresence();
+    continuityPublication = createContinuityPublication(continuityTransport, renderPublication);
+    // subscribe() refreshes presence. Once the file is here, an unavailable
+    // relay must not prevent B from using a proposal delivered over WebRTC.
     startContinuitySubscription();
     continuityProgress.create = true;
     continuityProgress.join = true;
@@ -678,7 +722,6 @@ byId("continuity-approve").addEventListener("click", async () => {
       fileRequestId("file-handoff-proposal"),
       encodeCanonicalDocument(continuityFileProposal)
     );
-    continuityProposal = continuityFileProposal;
     renderContinuity(t("continuityProposalSent"), "busy");
   } catch (error) {
     renderContinuityFailure(error);
@@ -686,30 +729,37 @@ byId("continuity-approve").addEventListener("click", async () => {
 });
 
 byId("continuity-accept").addEventListener("click", async () => {
+  if (!canAcceptFile()) return;
+  continuityActionPending = true;
+  renderContinuity();
   try {
-    continuityFileAccepted = await productContinuity.handoffAccept(
+    const accepted = await productContinuity.handoffAccept(
       continuityFileRecovered.capsule,
       continuityFileProposal
     );
     if (
-      continuityFileAccepted.organism_id !== continuityFileMaterial.organism_id ||
-      continuityFileAccepted.resource_root !== continuityFileMaterial.resource_root ||
-      continuityFileAccepted.sequence !== "2"
+      accepted.organism_id !== continuityFileMaterial.organism_id ||
+      accepted.resource_root !== continuityFileMaterial.resource_root ||
+      accepted.sequence !== "2"
     ) throw new Error("FILE_CONTINUITY_HANDOFF: accepted material mismatch");
-    const [evidence] = productContinuity.evidence(continuityFileAccepted.capsule).slice(-1);
-    continuityParticipant.appendEvidence(evidence);
+    const [evidence] = productContinuity.evidence(accepted.capsule).slice(-1);
+    const bytes = relayRecordBytes(evidence);
+    const state = continuityParticipant.appendEvidence(evidence);
     if (
-      continuityParticipant.publicState.organism_id !== continuityFileAccepted.organism_id ||
-      continuityParticipant.publicState.head_hash !== continuityFileAccepted.head_hash ||
-      continuityParticipant.publicState.sequence !== continuityFileAccepted.sequence
+      !state.signing_authority || state.organism_id !== accepted.organism_id ||
+      state.head_hash !== accepted.head_hash || state.sequence !== accepted.sequence
     ) throw new Error("FILE_CONTINUITY_HANDOFF: public evidence mismatch");
+    continuityFileAccepted = accepted;
     continuityFileProgress.handoff = true;
-    const published = await continuityTransport.publish(relayRecordBytes(evidence));
-    continuityProcessed.add(published.frame.message_id);
     continuityProgress.handoff = true;
+    continuityProgress.stalled = false;
     renderContinuity(t("continuityHandoffAccepted"), "accept");
+    continuityPublication.enqueue(bytes);
   } catch (error) {
     renderContinuityFailure(error);
+  } finally {
+    continuityActionPending = false;
+    renderContinuity();
   }
 });
 
@@ -727,6 +777,9 @@ byId("continuity-remove-a").addEventListener("click", () => {
 });
 
 byId("continuity-continue").addEventListener("click", async () => {
+  if (!canContinueFile()) return;
+  continuityActionPending = true;
+  renderContinuity();
   try {
     const corruptCopies = [...continuityFileAccepted.copies];
     const corrupt = decodeBase64Url(corruptCopies[0]);
@@ -751,14 +804,19 @@ byId("continuity-continue").addEventListener("click", async () => {
       continued.organism_id !== continuityFileMaterial.organism_id ||
       continued.resource_root !== continuityFileMaterial.resource_root
     ) throw new Error("FILE_CONTINUITY_CONTINUE: successor mismatch");
-    continuityFileContinued = continued;
     const [evidence] = productContinuity.evidence(continued.capsule).slice(-1);
-    continuityParticipant.appendEvidence(evidence);
+    const bytes = relayRecordBytes(evidence);
+    const state = continuityParticipant.appendEvidence(evidence);
     if (
-      continuityParticipant.publicState.organism_id !== continued.organism_id ||
-      continuityParticipant.publicState.head_hash !== continued.head_hash ||
-      continuityParticipant.publicState.sequence !== continued.sequence
+      !state.signing_authority || state.organism_id !== continued.organism_id ||
+      state.head_hash !== continued.head_hash || state.sequence !== continued.sequence
     ) throw new Error("FILE_CONTINUITY_CONTINUE: public evidence mismatch");
+    continuityFileContinued = continued;
+    continuityFileRecovered = recovered;
+    continuityFileProgress.recovered = true;
+    continuityFileProgress.continued = true;
+    continuityProgress.continue = true;
+    continuityPublication.enqueue(bytes);
     const recoveredBytes = decodeBase64Url(recovered.resource);
     if (continuityFileDownloadUrl) URL.revokeObjectURL(continuityFileDownloadUrl);
     continuityFileDownloadUrl = URL.createObjectURL(new Blob(
@@ -769,15 +827,12 @@ byId("continuity-continue").addEventListener("click", async () => {
     download.href = continuityFileDownloadUrl;
     download.download = continuityFileMaterial.file_name;
     download.hidden = false;
-    continuityFileRecovered = recovered;
-    continuityFileProgress.recovered = true;
-    continuityFileProgress.continued = true;
-    const published = await continuityTransport.publish(relayRecordBytes(evidence));
-    continuityProcessed.add(published.frame.message_id);
-    continuityProgress.continue = true;
     renderContinuity(t("continuityContinued"), "accept");
   } catch (error) {
     renderContinuityFailure(error);
+  } finally {
+    continuityActionPending = false;
+    renderContinuity();
   }
 });
 
@@ -1450,6 +1505,7 @@ globalThis.addEventListener("pagehide", () => {
   incubator.shutdown();
   durableParticipant.close();
   continuityUnsubscribe?.();
+  continuityPublication?.close();
   continuityTransport?.close();
   p2pPlacement.destroy();
   productContinuity.terminate();
@@ -1481,6 +1537,7 @@ globalThis.__MORTALOS_LAB__ = Object.freeze({
         },
         participant: continuityParticipant?.publicState ?? null,
         presence: [...continuityPresence],
+        publication: continuityPublication?.snapshot ?? null,
         progress: { ...continuityProgress },
         role: continuityRole
       },

@@ -4290,3 +4290,22 @@ result, and reproducible verification.
   docs after it succeeded. The first documentation PR run 51002490619
   selected checks (docs) and browser-parity after preflight. This follow-up
   records that selection and exercises supersession on the same PR.
+
+## 2026-12-30 KST — Continue locally during a relay outage
+
+- Based on `3b273802212aa10190cfcc3a09fadbe8d0045d7f`. B verifies the direct
+  proposal locally. The accepted sequence 2 head and current authority permit
+  recovery and sequence 3 without waiting for a presence change or publication.
+  A missing proposal still leaves B read-only.
+- Keep signed public bytes in order for the lifetime of B's page. A timeout
+  or an unrelated acknowledgement leaves the record pending. Closing or
+  reloading B can lose unpublished records. No protocol or relay schema change.
+- Local Chromium verified normal operation and relay cuts before acceptance,
+  before observing A's exit and after observing it. A lost response after a
+  successful write produced byte-identical retries, zero additional signing
+  calls and one copy of each record. Node replay matched B's head and state.
+  Both 6,016 and 131,072 byte downloads matched their inputs.
+- Local Lab and UX passed, including 20 consecutive two-profile handoffs
+  and a read-only early-exit case. Transport, relay contracts, Worker runtime,
+  custody, Capsule, continuity, i18n and security boundary checks passed.
+  Hand off the PR to `reviewer-merge-gate` for independent review.

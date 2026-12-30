@@ -5,6 +5,26 @@ not active locks.
 
 ## Active intent
 
+### Continue locally after a verified file handoff
+
+- Branch: `agent/codex-protocol-kernel--offline-continuation`
+- Base: `3b273802212aa10190cfcc3a09fadbe8d0045d7f` (fetched origin/main)
+- Shared paths: `lab/app.mjs`, `lab/continuity-publication.mjs`,
+  `lab/transport/http-relay.mjs`, `lab/index.html`, `lab/i18n/en.mjs`,
+  `lab/i18n/ko.mjs`, `scripts/verify-security-boundaries.mjs`,
+  `scripts/verify-visible-file-continuity-chromium.mjs`, `scripts/verify-ux.mjs`,
+  `scripts/verify-lab.mjs`, `scripts/verify-persistent-handoff.mjs`,
+  `test/relay-contract.test.mjs`, `README.md`, `README.ko.md`.
+- B must recover and commit locally with verified custody even if presence or
+  publication fails. Retry only the same signed public messages in order, in
+  this page lifetime. Reload recovery and R2 measurements are out of scope.
+- Verify relay and continuity contracts, security inventory, i18n, Lab/UX,
+  Chromium offline and reconnect cases, ordinary two-profile handoff and CI.
+  Hand off to `reviewer-merge-gate`. PR #66 shares historical agent records
+  and the verifier file, but edits a different transport and verifier entry.
+
+## Previous intent
+
 ### Verify workflow guide
 
 - Branch: `agent/codex-protocol-kernel--verify-guide`

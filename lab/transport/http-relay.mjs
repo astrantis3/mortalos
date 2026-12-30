@@ -72,12 +72,13 @@ export class HttpRelayTransport {
     return `${this.#baseUrl}/v1/rooms/${this.#roomId}/${action}`;
   }
 
-  async publish(messageBytes) {
+  async publish(messageBytes, signal) {
     if (this.#closed) throw new Error("transport closed");
     const request = new Request(this.#url("messages"), {
       body: ownRelayBytes(messageBytes),
       headers: { "content-type": "application/json" },
-      method: "POST"
+      method: "POST",
+      signal
     });
     return strictResponse(await fetch(request));
   }

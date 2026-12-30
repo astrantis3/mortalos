@@ -185,7 +185,10 @@ try {
   await alive.a.context.close();
   await alive.b.page.waitForFunction(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity.progress.offline, null, { timeout: 20_000 });
   await alive.b.page.click("#continuity-continue");
-  await alive.b.page.waitForFunction(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity.progress.continue);
+  await alive.b.page.waitForFunction(() => {
+    const proof = globalThis.__MORTALOS_LAB__.publicSnapshot().continuity;
+    return proof.progress.continue && proof.publication.state === "synced";
+  });
   const aliveProof = await alive.b.page.evaluate(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity);
   assert.equal(aliveProof.participant.organism_id, organismId);
   assert.equal(aliveProof.participant.sequence, "3");
@@ -205,6 +208,8 @@ try {
   const stalledProof = await stalled.b.page.evaluate(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity);
   assert.equal(stalledProof.participant.signing_authority, false);
   assert.equal(stalledProof.progress.handoff, false);
+  assert.equal(await stalled.b.page.isDisabled("#continuity-accept"), true);
+  assert.equal(await stalled.b.page.isDisabled("#continuity-continue"), true);
   assert.match(await stalled.b.page.locator("#continuity-status").textContent(), /read-only|읽기 전용/i);
   screenshotDigests["en-stalled"] = await captureStable("en-stalled", stalled.b.page, stalled.b.page.locator("#continuity-proof"));
   assert.deepEqual(stalled.b.errors, []);
@@ -215,7 +220,10 @@ try {
   await koreanAlive.a.context.close();
   await koreanAlive.b.page.waitForFunction(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity.progress.offline, null, { timeout: 20_000 });
   await koreanAlive.b.page.click("#continuity-continue");
-  await koreanAlive.b.page.waitForFunction(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity.progress.continue);
+  await koreanAlive.b.page.waitForFunction(() => {
+    const proof = globalThis.__MORTALOS_LAB__.publicSnapshot().continuity;
+    return proof.progress.continue && proof.publication.state === "synced";
+  });
   screenshotDigests["ko-alive"] = await captureStable("ko-alive", koreanAlive.b.page, koreanAlive.b.page.locator("#continuity-proof"));
   assert.deepEqual(koreanAlive.b.errors, []);
   await koreanAlive.b.context.close();
