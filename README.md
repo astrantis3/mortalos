@@ -64,7 +64,7 @@ and compromised same-origin scripts remain outside this experiment.
 
 ## What the experiment shows
 
-- **Transport.** The file travels over a direct WebRTC data channel. A relay carries connection signals and public records. If the browsers cannot connect directly, the Lab cannot transfer the file.
+- **Transport.** The public Lab requires a direct WebRTC connection. Its HTTP relay carries connection signals and public records. An [isolated network rehearsal](docs/R2_NETWORK_PILOT.md) exercises TURN and reconnects before approval with temporary credentials.
 - **Verification.** Each browser checks the handoff locally. Each keeps its own private key. The relay cannot decide who has custody.
 - **Limits.** Three copies in B share one failure domain. This experiment offers no guarantee of confidentiality, independent backups or deletion of every other copy. Keep the original file.
 

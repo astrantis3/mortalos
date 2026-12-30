@@ -41,6 +41,7 @@
     "src/state/recovery.mjs",
     "src/transport/corpus.mjs",
     "src/transport/chunk-data-plane.mjs",
+    "lab/transport/file-pilot.mjs",
     "lab/transport/webrtc-peer.mjs"
   ],
   "entries": [
@@ -224,6 +225,7 @@
     }
   ],
   "classifications": [
+    { "file": "lab/transport/file-pilot.mjs", "entrypoint": "export async function requestPilotIce", "mode": "no-borrowed-mutable-input", "reason": "Validates a scalar room token, role and round before requesting a same-origin, non-cacheable ICE ticket and reading a bounded owned response." },
     { "file": "lab/placement/admission-ceremony-client.mjs", "entrypoint": "export async function runPlacementAdmissionHttpCeremony", "mode": "delegates-to-audited-boundary", "reason": "Synchronously owns and restores bounded request bytes, endpoint URLs, bearer strings, evaluation time, and timeout, then constructs all four private Request objects with captured URL, Request, AbortSignal, and fetch capabilities before suspension. Redirects are denied and captured Response/stream-reader operations bound every body. The result verifies exact roles and identities, a signer-approved origin/key challenge binding, both canonical signature responses, and final dual-signed evidence before returning a detached token-free replay bundle." },
     { "file": "lab/placement/admission-ceremony-client.mjs", "entrypoint": "export async function runPlacementAdmissionHttpCeremonyRole", "mode": "delegates-to-audited-boundary", "reason": "Synchronously owns and restores one bounded signing request, one endpoint URL and bearer string, the exact role, and timeout; verifies that the role-local endpoint origin is already bound into the signed challenge; and constructs both captured identity and signature Requests before suspension. It bounds both responses, requires the live role/key and canonical signature response to match the request, and returns one detached token-free role-response artifact. It cannot invoke or finalize the other role." },
     { "file": "lab/placement/admission-deployment-plan-activation.mjs", "entrypoint": "export async function acceptPlacementAdmissionDeploymentPlan", "mode": "delegates-to-audited-boundary", "reason": "Synchronously owns and restores the exact bounded plan, verifies the observer identity is in its complete roster, snapshots the durable signer capability, derives the exact acceptance ID and ceremony-scoped sign-once tuple, and invokes the captured signer before suspension. After suspension it verifies the returned key and Ed25519 signature. The tuple permits exact retry but rejects a second plan for the same ceremony under that observer key; this is pre-observation plan agreement, not roster or topology authority." },

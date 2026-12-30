@@ -5,6 +5,45 @@ not active locks.
 
 ## Active intent
 
+### Private R2 WebRTC file pilot
+
+- Branch: `agent/codex-protocol-kernel--r2-network-pilot`
+- Base: `36f7ac323a997f92c8a0df19e6a64ecb8eccd010` (origin/main after #72)
+- Exercise the existing visible file handoff over two internal Docker
+  networks, with short-lived TURN tickets, an explicit pre-approval
+  replacement and a separate offline replay container. Keep the public
+  Lab direct by default. Physical-device acceptance is on hold.
+- Shared paths:
+  - `README.ko.md`
+  - `README.md`
+  - `docs/R2_NETWORK_PILOT.md`
+  - `docs/R2_REACHABILITY.md`
+  - `lab/app.mjs`
+  - `lab/i18n/en.mjs`
+  - `lab/i18n/ko.mjs`
+  - `lab/index.html`
+  - `lab/p2p-placement.mjs`
+  - `lab/product-continuity.mjs`
+  - `lab/transport/file-pilot.mjs`
+  - `package.json`
+  - `scripts/r2-pilot/Dockerfile`
+  - `scripts/r2-pilot/Dockerfile.dockerignore`
+  - `scripts/r2-pilot/compose.yaml`
+  - `scripts/r2-pilot/exercise.mjs`
+  - `scripts/r2-pilot/gateway.mjs`
+  - `scripts/r2-pilot/peer.mjs`
+  - `scripts/r2-pilot/run.mjs`
+  - `scripts/r2-pilot/verify.mjs`
+  - `scripts/verify-security-boundaries.mjs`
+  - `security/async-entrypoints.json`
+  - `test/ci-verification.test.mjs`
+  - `test/file-pilot.test.mjs`
+- Check the isolated pilot, local file lifecycle, UX, i18n, security
+  inventory, CI coverage, release build and repository gates. Request
+  fresh review. No public issuer, live field campaign or promotion.
+
+## Previous intent
+
 ### Bind R2 reachability to real SDK histories
 
 - Branch: `agent/codex-protocol-kernel--r2-sdk-contract`
@@ -34,8 +73,6 @@ not active locks.
 - Run SDK and Chromium fixtures, CI inventory, governance, static gates,
   build and dependency audit. No live network pilot or promotion. Hand off
   the new head to reviewer-merge-gate.
-
-## Previous intent
 
 ### Restore verified file custody after restarting browser B
 

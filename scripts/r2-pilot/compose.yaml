@@ -1,0 +1,48 @@
+# Disposable lab only. The host publishes no ports. Each browser has one network.
+x-peer: &peer
+  image: ${COMPOSE_PROJECT_NAME}-pilot
+  command: ["node", "scripts/r2-pilot/peer.mjs"]
+  init: true
+  shm_size: 512mb
+  cap_drop: [ALL]
+services:
+  a:
+    <<: *peer
+    networks: [left]
+  b:
+    <<: *peer
+    networks: [right]
+  lan:
+    <<: *peer
+    networks: [left]
+  runner:
+    image: ${COMPOSE_PROJECT_NAME}-pilot
+    build:
+      context: ../..
+      dockerfile: scripts/r2-pilot/Dockerfile
+      args:
+        MORTALOS_SOURCE_COMMIT: ${MORTALOS_SOURCE_COMMIT}
+    environment:
+      MORTALOS_SOURCE_TREE: ${MORTALOS_SOURCE_TREE}
+    command: ["node", "scripts/r2-pilot/exercise.mjs"]
+    networks: [left, right]
+    init: true
+    cap_drop: [ALL]
+    volumes: ["proof:/proof"]
+  verifier:
+    image: ${COMPOSE_PROJECT_NAME}-pilot
+    environment:
+      MORTALOS_SOURCE_COMMIT: ${MORTALOS_SOURCE_COMMIT}
+      MORTALOS_SOURCE_TREE: ${MORTALOS_SOURCE_TREE}
+    command: ["node", "scripts/r2-pilot/verify.mjs", "/proof"]
+    network_mode: none
+    cap_drop: [ALL]
+    read_only: true
+    volumes: ["proof:/proof:ro"]
+networks:
+  left:
+    internal: true
+  right:
+    internal: true
+volumes:
+  proof:

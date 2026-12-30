@@ -40,7 +40,7 @@
           </div>
           <span id="continuity-status" class="status neutral" role="status" aria-live="polite" data-state="idle">Ready to create in Browser A</span>
         </div>
-        <p class="section-copy">Choose a real file in Browser A. Its file-bearing Capsule crosses only a direct WebRTC data channel; the relay carries public evidence and connection signals, never the file. Browser B creates recovery copies only after accepting custody.</p>
+        <p class="section-copy">Choose a file in Browser A. The Capsule travels over a WebRTC data channel. The HTTP relay carries only connection signals and public records. Browser B creates recovery copies after accepting custody.</p>
 
         <div class="continuity-layout">
           <article class="continuity-life-card" aria-label="Cross-browser Life Card">
@@ -87,6 +87,9 @@
             <button id="continuity-accept" class="button" type="button" disabled>Accept custody in B</button>
             <button id="continuity-continue" class="button" type="button" disabled>Continue in Browser B</button>
             <button id="continuity-remove-a" class="button danger" type="button" disabled>Remove Browser A authority</button>
+            <button id="continuity-reconnect" class="button" type="button" hidden></button>
+            <button id="continuity-private-export" class="button" type="button" hidden></button>
+            <small id="continuity-network" hidden></small>
           </div>
         </div>
 

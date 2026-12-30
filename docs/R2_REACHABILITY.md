@@ -128,5 +128,6 @@ Verification exits nonzero on malformed, incomplete, mixed, or duplicate
 input. A complete run with any failure prints the ordered results and failure
 codes and exits nonzero. Only 20/20 for each profile produces a passing
 contract result. Run `npm run test:r2-reachability` for local SDK, simulated
-matrix and Chromium host/host checks. Live product wiring, multi-network
+matrix and Chromium host/host checks. The [private network pilot](R2_NETWORK_PILOT.md)
+exercises the product against isolated networks. Physical multi-network
 measurement and stage promotion remain separate work.

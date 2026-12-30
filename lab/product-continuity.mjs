@@ -59,7 +59,7 @@ export function createProductContinuity(authority = null) {
         transitionId: "lab-real-file-create"
       }));
     },
-    async createFromFile(file) {
+    async createFromFile(file, nonce) {
       const endpoint = requireAuthority(authority);
       if (!fileArrayBuffer || !(file instanceof File)) {
         throw new TypeError("native File required");
@@ -68,6 +68,7 @@ export function createProductContinuity(authority = null) {
       return materialized(await createContinuity({
         authority: endpoint,
         resourceBytes: new Uint8Array(buffer),
+        nonce,
         transitionId: "lab-selected-file-create"
       }));
     },
