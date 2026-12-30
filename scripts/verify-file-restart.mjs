@@ -38,6 +38,11 @@ async function fixture(page, action) {
         tx.onabort = () => reject(tx.error);
         get.onsuccess = () => {
           const value = get.result;
+          if (action === "expired") {
+            copies = { phase: value.phase, key: Object.hasOwn(value, "privateKey"),
+              pending: value.manifest.outbox.length - value.delivered.length };
+            return;
+          }
           if (action === "copies") {
             copies = value.copies;
             return;
@@ -52,6 +57,9 @@ async function fixture(page, action) {
           if (action === "head") value.manifest.head_hash += "-changed";
           if (action === "outbox") value.manifest.outbox = [];
           if (action === "damage" || action === "quorum") value.copies[0] = "AAAA";
+          if (action === "encoding") value.copies[0] = "!" + value.copies[0].slice(1);
+          if (action === "missing") value.copies.shift();
+          if (action === "duplicate") value.copies[0] = value.copies[1];
           if (action === "quorum") value.copies[1] = "BBBB";
           store.put(value, "B");
           if (action === "rollback") store.delete("test");
@@ -83,14 +91,15 @@ async function verifyOffline(page, expected, source) {
   assert.deepEqual(Buffer.from(bytes, "base64url"), source);
 }
 
-async function readOnly(page) {
+async function readOnly(page, expiredSource = null) {
   await page.click("#continuity-restore");
   await page.waitForFunction(() => globalThis.__MORTALOS_LAB__.publicSnapshot().continuity.retention === "readonly");
   const state = await proof(page);
   assert.ok(!state.participant?.signing_authority);
   assert.equal(state.publication, null);
   assert.equal(await page.isDisabled("#continuity-continue"), true);
-  assert.equal(await page.isVisible("#continuity-download"), false);
+  assert.equal(await page.isVisible("#continuity-download"), Boolean(expiredSource));
+  if (expiredSource) await download(page, expiredSource);
 }
 
 export async function verifyRestart(server, source, verifyPublishedLineage) {
@@ -199,7 +208,7 @@ async function restartJourney(server, source, verifyPublishedLineage, mode) {
     if (mode === "delivered") {
       await b.close();
       page = await launchB(home);
-      for (const fault of ["key", "claim", "journal", "head", "outbox", "quorum"]) {
+      for (const fault of ["key", "claim", "journal", "head", "outbox", "quorum", "duplicate"]) {
         await fixture(page, "backup");
         await fixture(page, fault);
         const count = requests.length;
@@ -208,13 +217,16 @@ async function restartJourney(server, source, verifyPublishedLineage, mode) {
         await fixture(page, "rollback");
         await page.reload();
       }
-      await fixture(page, "backup");
-      await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
-      await readOnly(page);
-      await b.close();
-      page = await launchB(home);
-      await readOnly(page); // Expiry is latched after resetting the test clock.
-      await fixture(page, "rollback");
+      for (const fault of ["encoding", "missing"]) {
+        await fixture(page, "backup");
+        await fixture(page, fault);
+        await page.click("#continuity-restore");
+        await page.locator("#continuity-continue:enabled").waitFor();
+        assert.equal((await proof(page)).file.valid_copies, 2);
+        await download(page, source);
+        await fixture(page, "rollback");
+        await page.reload();
+      }
       await fixture(page, "damage");
       await page.reload();
       await page.click("#continuity-restore");
@@ -242,6 +254,23 @@ async function restartJourney(server, source, verifyPublishedLineage, mode) {
     assert.equal(await page.isDisabled("#continuity-continue"), true);
     await download(page, source);
     await verifyOffline(page, advanced.participant, source);
+    if (mode === "offline") {
+      await fixture(page, "backup");
+      await b.close();
+      page = await launchB(home);
+      await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000));
+      const before = attempts.length;
+      await readOnly(page, source);
+      assert.deepEqual(await fixture(page, "expired"), { phase: "expired", key: false, pending: 2 });
+      await b.close();
+      page = await launchB(home);
+      await readOnly(page, source); // Resetting the clock must not restore authority.
+      assert.equal(attempts.length, before);
+      await fixture(page, "rollback");
+      await page.reload();
+      await page.click("#continuity-restore");
+      await page.locator("#continuity-download:visible").waitFor();
+    }
     assert.ok(requests.every(url => url.endsWith("/messages")));
     assert.doesNotMatch(JSON.stringify(final), /private[_-]?key|privateKey|pkcs8|seed[_-]?bytes/iu);
     cut = false;
@@ -278,7 +307,8 @@ async function restartJourney(server, source, verifyPublishedLineage, mode) {
     assert.equal(await page.isVisible("#continuity-restore"), false);
     assert.equal(await page.isDisabled("#continuity-continue"), true);
     console.log(`- ${mode}: cold restart at 2 and 3, offline Node replay, exact download, ordered delivery and removal: PASS`);
-    if (mode === "delivered") console.log("- Key, journal, head, outbox, quorum and expiry checks: PASS");
+    if (mode === "delivered") console.log("- Key, journal, head, outbox, missing and malformed copy, quorum and duplicate checks: PASS");
+    if (mode === "offline") console.log("- Expiry removes the key, preserves both deliveries and allows read-only download: PASS");
   } finally {
     await a?.close();
     await b?.close();

@@ -1,4 +1,5 @@
 import { canonicalBytes, decodeBase64Url, encodeBase64Url, verifyEd25519 } from "../../src/index.mjs";
+import { CUSTODY_LIMITS } from "../../src/custody.mjs";
 import { createRelayMessage, relayMessageId } from "../../src/transport/protocol.mjs";
 import { assertNonExtractableSigningKey, custodianFromPublicKeyBytes } from "../participant/webcrypto-key-store.mjs";
 import { createProductContinuity } from "../product-continuity.mjs";
@@ -209,19 +210,34 @@ export function createFileCustody() {
     return result;
   }
 
+  function recoverSaved(copies) {
+    requireState(Array.isArray(copies) && copies.length >= CUSTODY_LIMITS.signed_quorum &&
+      copies.length <= CUSTODY_LIMITS.signed_copies);
+    // Keep every slot, even a hole or a malformed outer encoding. Empty bytes
+    // are rejected by the signed-copy verifier without aborting the other slots.
+    const bounded = Array.from(copies, copy =>
+      typeof copy === "string" && copy.length <= Math.ceil(CUSTODY_LIMITS.copy_bytes * 4 / 3) &&
+        decodeBase64Url(copy) !== null ? copy : "");
+    return api.recover(bounded, manifest.head_hash, manifest.organism_id);
+  }
+
   async function expire() {
     requireState(release && !closed && typeof seal === "string" && Date.now() >= manifest.expires);
-    await access(current => {
-      requireState(current?.seal === seal);
-      return { phase: "expired" };
+    privateKey = null;
+    const previous = await access(current => {
+      requireState(current?.phase === "ready" && current.seal === seal);
+      // Expire signing only. Keep the signed history, deliveries and file
+      // available for read-only recovery until the user explicitly deletes B.
+      return { phase: "expired", manifest: current.manifest, seal,
+        copies: current.copies, delivered: current.delivered };
     });
+    return recoverSaved(previous.copies);
   }
 
   async function restore(expectedRoom) {
     await lock();
     const row = await access();
-    if (row?.phase === "expired") throw new Error("FILE_CUSTODY_EXPIRED");
-    requireState(row?.phase === "ready");
+    requireState(row?.phase === "ready" || row?.phase === "expired");
     manifest = row.manifest;
     seal = row.seal;
     custodian = manifest.custodian;
@@ -229,30 +245,18 @@ export function createFileCustody() {
       (!expectedRoom || expectedRoom === manifest.room) &&
       ["2", "3"].includes(manifest.sequence) && Number.isSafeInteger(manifest.expires) &&
       verifyEd25519(custodian.public_key, canonicalBytes(manifest), seal));
-    if (Date.now() >= manifest.expires) {
-      // Latch expiry on first observation, including across clock rollback.
-      await expire();
-      throw new Error("FILE_CUSTODY_EXPIRED");
-    }
-    requireState(manifest.expires - Date.now() <= LIFETIME);
     checkDelivery(row);
-    requireState(row.copies?.length === 3 && Array.isArray(row.copies) &&
-      Array.isArray(manifest.journal) && manifest.journal.length === (Number(manifest.sequence) - 1) * 4);
+    requireState(Array.isArray(manifest.journal) && manifest.journal.length === (Number(manifest.sequence) - 1) * 4);
     for (const entry of manifest.journal) {
       requireState(!journal.some(other => other.tuple === entry.tuple) &&
         verifyEd25519(custodian.public_key, decodeBase64Url(entry.message), entry.signature));
       journal.push(entry);
     }
-    await assertNonExtractableSigningKey(row.privateKey);
-    // Possession proof is local, domain-separated and never a lineage record.
-    const probe = canonicalBytes({ format: "mortalos-local-key-check/1", nonce: crypto.randomUUID() });
-    requireState(verifyEd25519(custodian.public_key, probe, await signature(row.privateKey, probe)));
-    privateKey = row.privateKey;
-    active();
     bind();
+    const expired = row.phase === "expired" || Date.now() >= manifest.expires;
     // Every envelope carries the Capsule. Recover from distinct signed copies,
     // then replay the signed evidence before trusting any cached metadata.
-    const recovered = api.recover(row.copies, manifest.head_hash, manifest.organism_id);
+    const recovered = expired && row.phase === "ready" ? await expire() : recoverSaved(row.copies);
     const checked = api.inspect(recovered.capsule);
     requireState(checked.sequence === manifest.sequence && checked.capsule_id === manifest.capsule_id &&
       checked.resource_root === manifest.resource_root && checked.resource_size === manifest.resource_size &&
@@ -261,13 +265,22 @@ export function createFileCustody() {
     const messages = publications(api, recovered.capsule);
     requireState(messages.length === manifest.outbox.length &&
       messages.every((bytes, i) => relayMessageId(bytes) === manifest.outbox[i]));
+    if (!expired) {
+      requireState(manifest.expires - Date.now() <= LIFETIME && Date.now() < manifest.expires);
+      await assertNonExtractableSigningKey(row.privateKey);
+      // Possession proof is local, domain-separated and never a lineage record.
+      const probe = canonicalBytes({ format: "mortalos-local-key-check/1", nonce: crypto.randomUUID() });
+      requireState(verifyEd25519(custodian.public_key, probe, await signature(row.privateKey, probe)));
+      privateKey = row.privateKey;
+      active();
+    }
     const file = {
       format: "mortalos-visible-file-continuity/1", file_name: manifest.file_name,
       media_type: manifest.media_type, capsule: recovered.capsule, resource_root: checked.resource_root,
       resource_size: checked.resource_size, sequence: checked.sequence, head_hash: checked.head_hash,
       organism_id: checked.organism_id
     };
-    return { room: manifest.room, keyId: custodian.key_id, file, recovered,
+    return { room: manifest.room, keyId: expired ? null : custodian.key_id, expired, file, recovered,
       pending: messages.slice(row.delivered.length) };
   }
 

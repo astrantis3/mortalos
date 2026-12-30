@@ -57,8 +57,9 @@ The profile holds one saved handoff in IndexedDB. It includes a non-extractable
 key, signing history, three signed copies containing the file and pending public
 records. Keep only one B tab active. A missing key, expiry, interrupted signing
 batch or fewer than two verified copies disables signing. **Delete saved B**
-removes this local record including outstanding deliveries. Expiry limits
-signing and does not guarantee timed deletion. Site data loss, profile rollback
+removes this local record including outstanding deliveries. On expiry the Lab
+removes the signing key when it next checks, pauses delivery and keeps verified
+files available for read-only download. Site data loss, profile rollback
 and compromised same-origin scripts remain outside this experiment.
 
 ## What the experiment shows

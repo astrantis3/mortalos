@@ -4330,3 +4330,15 @@ result, and reproducible verification.
   Requires the Lab page and original profile. No independent backup, hostile
   same-origin protection or profile rollback resistance is claimed.
 - Hand off the saved-file PR to `reviewer-merge-gate` for independent review.
+
+## 2026-12-30 KST — Address PR #71 independent review
+
+- The first review reproduced failed recovery with one missing or malformed
+  base64 copy, and removal of the whole saved record on expiry. Normalize
+  individual invalid slots to rejected bytes without changing signed quorum.
+  Expire the signing key only, keep the queue paused and offer verified
+  read-only downloads. Serialize A creation with B restoration.
+- Chromium passed missing, malformed, duplicate and insufficient copy cases.
+  After expiry the test confirmed no stored key, two pending deliveries,
+  read-only download and no authority on a second restart with clock reset.
+  Request a new review on the updated head after exact-head checks.

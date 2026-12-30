@@ -410,7 +410,8 @@ function renderContinuity(message = null, stateKind = "neutral") {
     : continuityFile
       ? `${continuityFile.name} · ${continuityFile.size.toLocaleString()} bytes`
       : t("continuityFileNone");
-  byId("continuity-file-proof").textContent = fileMode === "restored" ? t("continuityRestored") : continuityFileProgress.continued
+  const restoredFile = fileMode === "restored" || (fileMode === "readonly" && continuityFileRecovered?.valid_copies);
+  byId("continuity-file-proof").textContent = restoredFile ? t("continuityRestored") : continuityFileProgress.continued
     ? t("continuityFileContinued")
     : continuityFileProgress.recovered
       ? t("continuityFileRecovered")
@@ -419,7 +420,7 @@ function renderContinuity(message = null, stateKind = "neutral") {
         : continuityFileProgress.selected
           ? t("continuityFileSelected")
           : continuityJoinMode ? t("continuityFileWaiting") : t("continuityFileLocal");
-  byId("continuity-file-integrity").textContent = fileMode === "restored"
+  byId("continuity-file-integrity").textContent = restoredFile
     ? t("continuityVerifiedCopies", { count: continuityFileRecovered.valid_copies })
     : continuityFileProgress.continued
     ? t("continuityFileExact")
@@ -658,7 +659,12 @@ function armFileExpiry() {
   const session = fileCustody;
   fileExpiryTimer = setTimeout(async () => {
     try {
-      await session.expire();
+      const recovered = await session.expire();
+      if (session === fileCustody) {
+        continuityFileRecovered = recovered;
+        continuityFileProgress.recovered = true;
+        showFileDownload(recovered);
+      }
     } catch {
       // Losing access to storage must also disable signing in the current tab.
     } finally {
@@ -695,11 +701,11 @@ byId("continuity-restore").addEventListener("click", async () => {
       endpoint, productContinuity.evidence(file.capsule), restored.keyId
     );
     const current = viewer.publicState;
-    if (!current.signing_authority || current.head_hash !== file.head_hash ||
+    if (current.signing_authority !== !restored.expired || current.head_hash !== file.head_hash ||
         current.sequence !== file.sequence || current.organism_id !== file.organism_id) {
       throw new Error("FILE_CUSTODY_EVIDENCE");
     }
-    const transport = new HttpRelayTransport({ endpointId: endpoint, roomId: restored.room });
+    const transport = restored.expired ? null : new HttpRelayTransport({ endpointId: endpoint, roomId: restored.room });
     continuityJoinMode = true;
     continuityRole = "B";
     continuityEndpointId = endpoint;
@@ -713,15 +719,18 @@ byId("continuity-restore").addEventListener("click", async () => {
     else continuityFileAccepted = file;
     Object.assign(continuityFileProgress, { transferred: true, handoff: true, recovered: true, continued });
     Object.assign(continuityProgress, { create: true, join: true, handoff: true, continue: continued });
+    showFileDownload(restored.recovered);
+    if (restored.expired) {
+      fileReadOnly("continuityFileExpired");
+      return;
+    }
     fileMode = "restored";
     armFileExpiry();
-    showFileDownload(restored.recovered);
     startPublication(restored.pending.length === 0);
     for (const bytes of restored.pending) continuityPublication.enqueue(bytes);
     renderContinuity(t("continuityRestored"), "accept");
   } catch (error) {
-    fileReadOnly(error.message === "FILE_CUSTODY_BUSY" ? "continuityFileBusy" :
-      error.message === "FILE_CUSTODY_EXPIRED" ? "continuityFileExpired" : "continuityFileReadOnly");
+    fileReadOnly(error.message === "FILE_CUSTODY_BUSY" ? "continuityFileBusy" : "continuityFileReadOnly");
   } finally {
     continuityActionPending = false;
     renderContinuity();
@@ -775,8 +784,11 @@ byId("continuity-file").addEventListener("change", (event) => {
 });
 
 byId("continuity-create").addEventListener("click", async () => {
+  if (continuityActionPending || continuityParticipant) return;
+  continuityActionPending = true;
   const button = byId("continuity-create");
   buttonBusy(button, true, t("continuityCreating"));
+  renderContinuity();
   try {
     if (!continuityFile) throw new Error("FILE_CONTINUITY_FILE: select a bounded file first");
     continuityRoomId = createRoomId();
@@ -816,6 +828,7 @@ byId("continuity-create").addEventListener("click", async () => {
   } catch (error) {
     renderContinuityFailure(error);
   } finally {
+    continuityActionPending = false;
     buttonBusy(button, false);
     renderContinuity();
   }
