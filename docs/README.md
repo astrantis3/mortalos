@@ -10,6 +10,8 @@ Last synchronized: **2026-08-21 KST**
   promoted, and explicitly unclaimed.
 - [P2P storage placement and repair](P2P_PLACEMENT_AND_REPAIR.md) — source
   contract, executable local gates, and nonclaims.
+- [R2 reachability measurement](R2_REACHABILITY.md) — plan, route samples,
+  signed SDK replay, private artifacts and campaign verification.
 - [Confidential P2P placement controller](CONFIDENTIAL_P2P_PLACEMENT_CONTROLLER.md)
   — ciphertext shards, journal-v2 reproof epochs and cumulative receipt high-waters,
   local crash recovery, and custody succession.
